@@ -109,4 +109,4 @@ eas build --platform android --profile production
 
 ## 📄 License
 
-This project is open-source and licensed under the [MIT License](LICENSE) © 2026 Anuj Acharjee.
+Dayfule is free for personal use. All builder, redistribution, and commercial rights are reserved © 2026 Anuj Acharjee — see [LICENSE](LICENSE) for full terms.

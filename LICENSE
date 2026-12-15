@@ -1,21 +1,29 @@
-The MIT License (MIT)
+Dayfule Free-Use Proprietary License (All Rights Reserved)
 
 Copyright (c) 2026 Anuj Acharjee <anujacharjee37@gmail.com>
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. Grant of Free End-User License
+Permission is granted to any person to download, install, and use the compiled
+Dayfule application free of charge for personal, non-commercial use. You may
+also view the source code in this repository for personal learning and
+inspection.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. Reservation of Builder & Ownership Rights
+All other rights are strictly reserved by the author, Anuj Acharjee. Except as
+expressly permitted in Section 1 or with prior written permission from the
+author, you may NOT:
+  (a) modify, adapt, or create derivative works from the Software or its source
+      code;
+  (b) redistribute, publish, mirror, sublicense, rent, lease, or sell copies or
+      modified builds of the Software (including on any app store or package
+      registry);
+  (c) use the Software, its source code, or the "Dayfule" name, logo, or
+      branding for commercial purposes or competing products.
 
+3. Disclaimer of Warranty
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+AUTHOR OR COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
