@@ -37,6 +37,7 @@ if (
 }
 
 interface StretchTaskModalProps {
+  archiveYears: number[];
   visible: boolean;
   onSave: (data: {
     date_strings: string[];
@@ -48,6 +49,7 @@ interface StretchTaskModalProps {
 }
 
 export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
+  archiveYears,
   visible,
   onSave,
   onClose,
@@ -55,7 +57,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
   const { colors } = useTheme();
   const { height: windowHeight } = useWindowDimensions();
 
-  const todayKey = useMemo(() => getTodayKey(), []);
+  const todayKey = getTodayKey();
   const [startDate, setStartDate] = useState<string>(todayKey);
   const [endDate, setEndDate] = useState<string>(() => addDaysToDateKey(todayKey, 6));
 
@@ -64,6 +66,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
   const [priority, setPriority] = useState<TaskPriority>('normal');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   // Dynamic maximum sheet height that adapts to software keyboard
@@ -131,9 +134,9 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
   }, [visible]);
 
   // Selected date strings array
-  const selectedDates = useMemo(() => {
-    return getDateRangeArray(startDate, endDate);
-  }, [startDate, endDate]);
+  const range = useMemo(() => getDateRangeArray(startDate, endDate), [startDate, endDate]);
+  const selectedDates = range.filter((date) => date >= todayKey && !archiveYears.includes(Number(date.slice(0, 4))));
+  const skippedDates = range.filter((date) => date < todayKey || archiveYears.includes(Number(date.slice(0, 4))));
 
   const selectedDatesSet = useMemo(() => {
     return new Set(selectedDates);
@@ -224,6 +227,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
   }, [viewYearMonth]);
 
   const handleSave = async () => {
+    if (savingRef.current) return;
     if (!title.trim()) {
       setError('Task title is required');
       return;
@@ -233,6 +237,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
     try {
       await onSave({
@@ -243,10 +248,10 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
       });
       onClose();
     } catch (err) {
-      setError('Failed to save stretch tasks');
-      console.error(err);
+      setError(err instanceof Error ? err.message : 'Failed to save stretch tasks');
     } finally {
       setSaving(false);
+      savingRef.current = false;
     }
   };
 
@@ -458,6 +463,9 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
               </View>
             </View>
 
+            {skippedDates.length > 0 && <Text style={{ color: colors.textSecondary }}>
+              Skipped {skippedDates.length} read-only dates: {skippedDates.join(', ')}
+            </Text>}
             {/* Title Input */}
             <Text style={[styles.label, { color: colors.textSecondary, marginTop: 14 }]}>Task Title</Text>
             <TextInput

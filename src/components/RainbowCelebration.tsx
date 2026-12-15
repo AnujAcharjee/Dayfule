@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -44,12 +44,12 @@ export const RainbowCelebration: React.FC<RainbowCelebrationProps> = ({
   dateStr,
   onClose,
 }) => {
-  const { colors, mode } = useTheme();
-  const scaleAnim = useRef(new Animated.Value(0.7)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const { colors } = useTheme();
+  const [scaleAnim] = useState(() => new Animated.Value(0.7));
+  const [opacityAnim] = useState(() => new Animated.Value(0));
 
   // Initialize confetti animations
-  const confettiList = useRef<ConfettiPiece[]>(
+  const [confettiList] = useState<ConfettiPiece[]>(() =>
     Array.from({ length: NUM_CONFETTI }, (_, i) => ({
       x: Math.random() * SCREEN_WIDTH,
       yAnim: new Animated.Value(-20),
@@ -60,7 +60,7 @@ export const RainbowCelebration: React.FC<RainbowCelebrationProps> = ({
       size: Math.floor(Math.random() * 8) + 8,
       shape: i % 2 === 0 ? 'rect' : 'circle',
     }))
-  ).current;
+  );
 
   useEffect(() => {
     if (visible) {

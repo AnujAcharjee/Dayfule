@@ -4,7 +4,6 @@ import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { DayProgress } from '@/types';
 import { useTheme } from '@/context/ThemeContext';
-import { getProgressColor } from '@/utils/colors';
 
 interface DayLoaderProps {
   day: DayProgress;
@@ -40,6 +39,8 @@ export const DayLoader: React.FC<DayLoaderProps> = React.memo(({
 
   return (
     <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={`${day.date_str}${day.isToday ? ', today' : ''}, ${day.completedTasks} of ${day.totalTasks} completed${day.isBreakDay ? ', break day' : day.isExamDay ? ', exam day' : ''}${day.isFrozen ? ', read-only' : ''}`}
       activeOpacity={0.7}
       onPress={() => onPress(day)}
       style={[
@@ -199,6 +200,8 @@ export const DayLoader: React.FC<DayLoaderProps> = React.memo(({
     </TouchableOpacity>
   );
 });
+
+DayLoader.displayName = 'DayLoader';
 
 const styles = StyleSheet.create({
   touchable: {

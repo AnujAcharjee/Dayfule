@@ -160,6 +160,8 @@ export const TaskItem: React.FC<TaskItemProps> = React.memo(({
   );
 });
 
+TaskItem.displayName = 'TaskItem';
+
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',

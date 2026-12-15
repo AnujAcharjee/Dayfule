@@ -8,6 +8,9 @@ import {
   ScrollView,
   Platform,
   ActivityIndicator,
+  Alert,
+  AccessibilityInfo,
+  Button,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
@@ -25,6 +28,7 @@ interface DayDetailModalProps {
   visible: boolean;
   onClose: () => void;
   onDayUpdated: () => void;
+  onOpenToday: () => void;
 }
 
 export const DayDetailModal: React.FC<DayDetailModalProps> = ({
@@ -32,6 +36,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   visible,
   onClose,
   onDayUpdated,
+  onOpenToday,
 }) => {
   const { colors, mode } = useTheme();
   const db = useSQLiteContext();
@@ -42,10 +47,17 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [showEditor, setShowEditor] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
+  const [deletedTask, setDeletedTask] = useState<Task | null>(null);
   const [isBreakDay, setIsBreakDay] = useState(day?.isBreakDay || false);
   const [isExamDay, setIsExamDay] = useState(day?.isExamDay || false);
 
   // Sync break & exam day state when day changes
+  useEffect(() => {
+    if (!deletedTask) return;
+    const timer = setTimeout(() => setDeletedTask(null), 8000);
+    return () => clearTimeout(timer);
+  }, [deletedTask]);
+
   useEffect(() => {
     if (day) {
       setIsBreakDay(day.isBreakDay);
@@ -85,20 +97,18 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   const handleToggleTask = async (id: string) => {
     if (day.isFrozen) return;
     try {
-      const newCompleted = await repo.toggleTask(id);
-      const updated = tasks.map((t) =>
-        t.id === id ? { ...t, completed: newCompleted } : t
-      );
+      const newCompleted = await repo.setTaskCompleted(id, tasks.find((task) => task.id === id)?.completed !== 1);
+      const updated = await repo.getTasksByDate(day.date_str);
       setTasks(updated);
       onDayUpdated();
 
       // Check if this action made the day 100% complete
       const newCompletedCount = updated.filter((t) => t.completed === 1).length;
       if (newCompletedCount === updated.length && updated.length > 0 && newCompleted === 1) {
-        setShowCelebration(true);
+        if (!await AccessibilityInfo.isReduceMotionEnabled()) setShowCelebration(true);
       }
-    } catch (err) {
-      console.error('Toggle error', err);
+    } catch {
+      Alert.alert('Could not update task', 'The day may be read-only.');
     }
   };
 
@@ -131,12 +141,26 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   // Delete task
   const handleDeleteTask = async (id: string) => {
     if (day.isFrozen) return;
+    const task = tasks.find((entry) => entry.id === id);
+    if (!task) return;
     try {
       await repo.deleteTask(id);
       setTasks((prev) => prev.filter((t) => t.id !== id));
+      setDeletedTask(task);
       onDayUpdated();
-    } catch (err) {
-      console.error('Delete error', err);
+    } catch {
+      Alert.alert('Could not delete task', 'The day may be read-only.');
+    }
+  };
+
+  const undoDelete = async (task: Task) => {
+    setDeletedTask(null);
+    try {
+      await repo.restoreTask(task);
+      await loadTasks();
+      onDayUpdated();
+    } catch {
+      Alert.alert('Could not restore task', 'The day may be read-only.');
     }
   };
 
@@ -166,7 +190,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
       await loadTasks();
       onDayUpdated();
     } catch (err) {
-      console.error('Save error', err);
+      Alert.alert('Could not save task', err instanceof Error ? err.message : 'Try again.');
     }
   };
 
@@ -424,12 +448,16 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
               >
                 <MaterialCommunityIcons name="lock" size={15} color={colors.textMuted} />
                 <Text style={[styles.frozenBannerText, { color: colors.textSecondary }]}>
-                  Day ended and frozen. Historical tasks cannot be modified.
+                  This day is read-only because it has ended or its year is archived.
                 </Text>
+                {!day.isToday && <Button title="Open Today" onPress={onOpenToday} />}
               </View>
             )}
 
             {/* Tasks section title */}
+            {deletedTask?.date_str === day.date_str && !day.isFrozen && (
+              <Button title="Undo task deletion" onPress={() => void undoDelete(deletedTask)} />
+            )}
             <View style={styles.tasksHeaderRow}>
               <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
                 TASKS ({completedCount}/{totalCount})

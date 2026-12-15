@@ -1,6 +1,9 @@
 import React from 'react';
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { TodayWidget } from './TodayWidget';
+import { openDatabaseAsync } from 'expo-sqlite';
+import { TasksRepository } from '@/database/tasksRepository';
+import { getTodayKey } from '@/utils/dateUtils';
 
 export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
   const { widgetAction, renderWidget } = props;
@@ -9,8 +12,23 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
     case 'WIDGET_ADDED':
     case 'WIDGET_UPDATE':
     case 'WIDGET_RESIZED':
-      // Render widget with empty/placeholder state until app synchronizes data
-      renderWidget(<TodayWidget tasks={[]} />);
+      try {
+        const db = await openDatabaseAsync('dayfule.db', { useNewConnection: true });
+        try {
+          const repo = new TasksRepository(db);
+          const today = getTodayKey();
+          const [tasks, isBreak, isExam, privacy] = await Promise.all([
+            repo.getTasksByDate(today), repo.isBreakDay(today), repo.isExamDay(today), repo.getSetting('privateWidget'),
+          ]);
+          renderWidget(<TodayWidget tasks={tasks.map(({ id, title, completed }) => ({
+            id, title: privacy === 'on' ? 'Task' : title, completed,
+          }))} isBreak={isBreak} isExam={isExam} />);
+        } finally {
+          await db.closeAsync();
+        }
+      } catch {
+        renderWidget(<TodayWidget tasks={[]} />);
+      }
       break;
 
     case 'WIDGET_CLICK':

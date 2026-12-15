@@ -8,6 +8,7 @@ import { isLeapYear } from '@/utils/dateUtils';
 import { isWidgetSupported, pinTodayWidget } from '@/widgets/widgetManager';
 
 interface YearHeaderProps {
+  onOpenMenu: () => void;
   year: number;
   stats: YearStats;
   onPrevYear: () => void;
@@ -17,6 +18,7 @@ interface YearHeaderProps {
 }
 
 export const YearHeader: React.FC<YearHeaderProps> = ({
+  onOpenMenu,
   year,
   stats,
   onPrevYear,
@@ -103,6 +105,9 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
         </View>
 
         <View style={styles.topActions}>
+          <TouchableOpacity onPress={onOpenMenu} style={styles.iconCircle} accessibilityRole="button" accessibilityLabel="Open menu">
+            <MaterialCommunityIcons name="dots-vertical" size={22} color={colors.text} />
+          </TouchableOpacity>
           {/* View mode toggle */}
           <TouchableOpacity
             style={[styles.iconPill, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}

@@ -1,4 +1,6 @@
 import { SQLiteDatabase } from 'expo-sqlite';
+import { File } from 'expo-file-system';
+import { Platform } from 'react-native';
 
 export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync(`
@@ -44,17 +46,42 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
     );
   `);
 
-  // Seamlessly import historical records from taskfule.db if transitioning from previous database
-  try {
-    await db.execAsync(`
-      ATTACH DATABASE 'taskfule.db' AS legacy_db;
-      INSERT OR IGNORE INTO tasks SELECT * FROM legacy_db.tasks;
-      INSERT OR IGNORE INTO break_days SELECT * FROM legacy_db.break_days;
-      INSERT OR IGNORE INTO year_archives SELECT * FROM legacy_db.year_archives;
-      INSERT OR IGNORE INTO app_settings SELECT * FROM legacy_db.app_settings;
-      DETACH DATABASE legacy_db;
-    `);
-  } catch {
-    // If legacy_db does not exist or fails to attach, ignore safely
+  const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  if ((version?.user_version ?? 0) < 2) {
+    const legacyPath = db.databasePath.replace(/[^/\\]+$/, 'taskfule.db');
+    const hasLegacy = Platform.OS === 'web' || new File(legacyPath.startsWith('file:') ? legacyPath : `file://${legacyPath}`).exists;
+    if (hasLegacy) await db.runAsync('ATTACH DATABASE ? AS legacy_db', [legacyPath]);
+    try {
+      await db.withTransactionAsync(async () => {
+        for (const table of hasLegacy ? ['tasks', 'break_days', 'exam_days', 'year_archives', 'app_settings'] : []) {
+          const exists = await db.getFirstAsync(
+            "SELECT name FROM legacy_db.sqlite_master WHERE type = 'table' AND name = ?", [table]
+          );
+          if (exists) await db.execAsync(`INSERT OR IGNORE INTO ${table} SELECT * FROM legacy_db.${table}`);
+        }
+        await db.execAsync('PRAGMA user_version = 2');
+      });
+    } finally {
+      if (hasLegacy) await db.execAsync('DETACH DATABASE legacy_db');
+    }
   }
+
+  for (const table of ['tasks', 'break_days', 'exam_days']) {
+    for (const operation of ['INSERT', 'UPDATE', 'DELETE']) {
+      const guardedRows = operation === 'UPDATE' ? ['OLD', 'NEW'] : [operation === 'INSERT' ? 'NEW' : 'OLD'];
+      const conditions = guardedRows.map((row) => `(
+        ${row}.date_str < date('now', 'localtime') OR
+        EXISTS (SELECT 1 FROM year_archives WHERE year = CAST(substr(${row}.date_str, 1, 4) AS INTEGER))
+      )`);
+      await db.execAsync(`CREATE TRIGGER IF NOT EXISTS ${table}_guard_${operation}
+        BEFORE ${operation} ON ${table} WHEN ${conditions.join(' OR ')}
+        BEGIN SELECT RAISE(ABORT, 'This day is read-only'); END;`);
+    }
+  }
+  await db.execAsync(`
+    CREATE TRIGGER IF NOT EXISTS break_excludes_exam AFTER INSERT ON break_days
+    BEGIN DELETE FROM exam_days WHERE date_str = NEW.date_str; END;
+    CREATE TRIGGER IF NOT EXISTS exam_excludes_break AFTER INSERT ON exam_days
+    BEGIN DELETE FROM break_days WHERE date_str = NEW.date_str; END;
+  `);
 }

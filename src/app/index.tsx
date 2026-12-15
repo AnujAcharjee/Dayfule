@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   TouchableOpacity,
   Text,
+  AppState,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -22,6 +23,8 @@ import { YearGrid } from '@/components/YearGrid';
 import { DayDetailModal } from '@/components/DayDetailModal';
 import { StretchTaskModal } from '@/components/StretchTaskModal';
 import { syncTodayWidget } from '@/widgets/widgetManager';
+import { DayfuleMenu } from '@/components/DayfuleMenu';
+import { listenForDailyReview, reconcileReminder, reminderSupported } from '@/utils/dailyReminder';
 
 export default function IndexScreen() {
   const insets = useSafeAreaInsets();
@@ -38,6 +41,11 @@ export default function IndexScreen() {
   const [breakDays, setBreakDays] = useState<Set<string>>(new Set());
   const [examDays, setExamDays] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState<boolean>(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [todayKey, setTodayKey] = useState(getTodayKey);
+  const [pendingDate, setPendingDate] = useState<string | null>(null);
+  const [archived, setArchived] = useState(false);
+  const [archiveYears, setArchiveYears] = useState<number[]>([]);
 
   // Selected day for modal
   const [selectedDay, setSelectedDay] = useState<DayProgress | null>(null);
@@ -53,7 +61,8 @@ export default function IndexScreen() {
         repo.isBreakDay(todayKey),
         repo.isExamDay(todayKey),
       ]);
-      await syncTodayWidget(todayTasks, isBreak, isExam);
+      const privateWidget = await repo.getSetting('privateWidget') === 'on';
+      await syncTodayWidget(privateWidget ? todayTasks.map((task) => ({ ...task, title: 'Task' })) : todayTasks, isBreak, isExam);
     } catch (err) {
       console.warn('Widget update error', err);
     }
@@ -63,15 +72,17 @@ export default function IndexScreen() {
   const loadYearData = useCallback(async () => {
     setLoading(true);
     try {
-      const [aggs, breaks, exams] = await Promise.all([
+      const [aggs, breaks, exams, archives] = await Promise.all([
         repo.getYearAggregations(selectedYear),
         repo.getYearBreakDays(selectedYear),
         repo.getYearExamDays(selectedYear),
+        repo.getArchivedYears(),
       ]);
       setAggregations(aggs);
       setBreakDays(breaks);
       setExamDays(exams);
-      await refreshTodayWidget();
+      setArchived(archives.some(({ year }) => year === selectedYear));
+      setArchiveYears(archives.map(({ year }) => year));
       await refreshTodayWidget();
     } catch (err) {
       console.error('Failed to load year data', err);
@@ -84,10 +95,46 @@ export default function IndexScreen() {
     loadYearData();
   }, [loadYearData]);
 
+  useEffect(() => {
+    const refresh = () => {
+      setTodayKey(getTodayKey());
+      void refreshTodayWidget();
+      if (reminderSupported) void repo.getSetting('dailyReminder')
+        .then((setting) => reconcileReminder(setting === 'on')).catch(() => {});
+    };
+    refresh();
+    const foreground = AppState.addEventListener('change', (state) => { if (state === 'active') refresh(); });
+    const stop = reminderSupported ? listenForDailyReview(setPendingDate) : undefined;
+    return () => { foreground.remove(); stop?.(); };
+  }, [repo, refreshTodayWidget]);
+
+  useEffect(() => {
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    const timer = setTimeout(() => { setTodayKey(getTodayKey()); void refreshTodayWidget(); }, midnight.getTime() - Date.now() + 100);
+    return () => clearTimeout(timer);
+  }, [todayKey, refreshTodayWidget]);
+
   // Generate 365/366 day progress items - auto-freezes past days at end of day
   const days = useMemo(() => {
-    return generateYearDays(selectedYear, aggregations, breakDays, examDays);
-  }, [selectedYear, aggregations, breakDays, examDays]);
+    return generateYearDays(selectedYear, aggregations, breakDays, examDays).map((day) => ({
+      ...day, isToday: day.date_str === todayKey, isFrozen: day.isFrozen || archived,
+    }));
+  }, [selectedYear, aggregations, breakDays, examDays, todayKey, archived]);
+
+  useEffect(() => {
+    if (!pendingDate) return;
+    const year = Number(pendingDate.slice(0, 4));
+    if (year !== selectedYear) { setSelectedYear(year); return; }
+    if (loading) return;
+    const day = days.find((entry) => entry.date_str === pendingDate);
+    if (day) { setSelectedDay(day); setIsDayModalVisible(true); }
+    setPendingDate(null);
+  }, [pendingDate, selectedYear, days, loading]);
+
+  useEffect(() => {
+    setSelectedDay((day) => day ? days.find((entry) => entry.date_str === day.date_str) ?? day : null);
+  }, [days]);
 
   // Compute Year stats
   const stats: YearStats = useMemo(() => {
@@ -141,14 +188,7 @@ export default function IndexScreen() {
 
   // Jump to today
   const handleJumpToToday = () => {
-    if (selectedYear !== currentActualYear) {
-      setSelectedYear(currentActualYear);
-    }
-    const todayKey = getTodayKey();
-    const todayDay = days.find((d) => d.date_str === todayKey);
-    if (todayDay) {
-      handleDayPress(todayDay);
-    }
+    setPendingDate(getTodayKey());
   };
 
   // Save stretch / batch task across a range of days
@@ -158,18 +198,15 @@ export default function IndexScreen() {
     notes?: string;
     priority: TaskPriority;
   }) => {
-    try {
-      await repo.createTasksForDateRange(data);
-      await loadYearData();
-    } catch (err) {
-      console.error('Failed to create stretch task:', err);
-    }
+    await repo.createTasksForDateRange(data);
+    await loadYearData();
   };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
       {/* Year Header & Stats */}
       <YearHeader
+        onOpenMenu={() => setMenuOpen(true)}
         year={selectedYear}
         stats={stats}
         onPrevYear={() => setSelectedYear((y) => y - 1)}
@@ -179,6 +216,7 @@ export default function IndexScreen() {
           setViewMode((m) => (m === 'months' ? 'dense' : 'months'))
         }
       />
+      {menuOpen && <DayfuleMenu repo={repo} year={selectedYear} archived={archived} close={() => setMenuOpen(false)} onChange={() => void loadYearData()} />}
 
       {/* Grid or Loader */}
       {loading ? (
@@ -204,7 +242,7 @@ export default function IndexScreen() {
           <Text style={styles.floatingBtnText}>Stretch</Text>
         </TouchableOpacity>
 
-        {selectedYear === currentActualYear && (
+        {(
           <TouchableOpacity
             style={[styles.floatingTodayBtn, { backgroundColor: '#0A84FF' }]}
             activeOpacity={0.85}
@@ -225,10 +263,12 @@ export default function IndexScreen() {
           setSelectedDay(null);
         }}
         onDayUpdated={handleDayUpdated}
+        onOpenToday={handleJumpToToday}
       />
 
       {/* Stretch / Multi-Day Task Modal */}
       <StretchTaskModal
+        archiveYears={archiveYears}
         visible={isStretchModalVisible}
         onSave={handleSaveStretchTask}
         onClose={() => setIsStretchModalVisible(false)}

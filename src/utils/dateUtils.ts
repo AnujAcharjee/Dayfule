@@ -148,8 +148,10 @@ export function calculateYearStats(year: number, days: DayProgress[]): YearStats
   let tempStreak = 0;
 
   for (const day of days) {
-    totalTasks += day.totalTasks;
-    completedTasks += day.completedTasks;
+    if (!day.isFuture) {
+      totalTasks += day.totalTasks;
+      completedTasks += day.completedTasks;
+    }
 
     const hadTasks = day.totalTasks > 0;
     const isSpecialDay = day.isBreakDay || day.isExamDay;
@@ -164,8 +166,8 @@ export function calculateYearStats(year: number, days: DayProgress[]): YearStats
     }
 
     if (!day.isFuture) {
+      if (hadTasks && day.completedTasks === day.totalTasks) perfectDays++;
       if (isPerfect) {
-        perfectDays++;
         tempStreak++;
         if (tempStreak > longestStreak) {
           longestStreak = tempStreak;

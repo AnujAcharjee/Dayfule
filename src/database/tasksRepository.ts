@@ -1,5 +1,16 @@
 import { SQLiteDatabase } from 'expo-sqlite';
 import { Task, YearArchive, TaskPriority } from '@/types';
+import { formatDateKey, parseDateKey } from '@/utils/dateUtils';
+
+function validateTaskFields(title: string, notes: string | null, priority: TaskPriority) {
+  if (!title.trim() || title.trim().length > 200) throw new Error('Enter a title of 1–200 characters.');
+  if ((notes?.length ?? 0) > 10000) throw new Error('Notes must be at most 10,000 characters.');
+  if (!['high', 'normal', 'low'].includes(priority)) throw new Error('Invalid priority.');
+}
+
+function validateDate(date: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || formatDateKey(parseDateKey(date)) !== date) throw new Error('Invalid task date.');
+}
 
 export interface TaskAggregationRow {
   date_str: string;
@@ -9,6 +20,18 @@ export interface TaskAggregationRow {
 
 export class TasksRepository {
   constructor(private db: SQLiteDatabase) {}
+
+  getTasksForPeriod(start: string, end: string) {
+    return this.db.getAllAsync<Task>('SELECT * FROM tasks WHERE date_str BETWEEN ? AND ? ORDER BY date_str, created_at', [start, end]);
+  }
+
+  async getSetting(key: string) {
+    return (await this.db.getFirstAsync<{ value: string }>('SELECT value FROM app_settings WHERE key = ?', [key]))?.value;
+  }
+
+  async setSetting(key: string, value: string) {
+    await this.db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)', [key, value]);
+  }
 
   /**
    * Fetches aggregated task count and completed count for every day of the given year.
@@ -58,6 +81,8 @@ export class TasksRepository {
     const now = new Date().toISOString();
     const priority = params.priority || 'normal';
     const notes = params.notes || null;
+    validateDate(params.date_str);
+    validateTaskFields(params.title, notes, priority);
 
     await this.db.runAsync(
       `INSERT INTO tasks (id, date_str, title, completed, completed_at, priority, notes, created_at, updated_at)
@@ -92,6 +117,7 @@ export class TasksRepository {
     const newTitle = updates.title !== undefined ? updates.title.trim() : current.title;
     const newNotes = updates.notes !== undefined ? (updates.notes || null) : (current.notes || null);
     const newPriority = updates.priority !== undefined ? updates.priority : current.priority;
+    validateTaskFields(newTitle, newNotes, newPriority);
 
     await this.db.runAsync(
       `UPDATE tasks SET title = ?, notes = ?, priority = ?, updated_at = ? WHERE id = ?`,
@@ -103,17 +129,14 @@ export class TasksRepository {
    * Toggles task completion state.
    * Returns the new completed value (0 or 1).
    */
-  async toggleTask(id: string): Promise<number> {
-    const task = await this.db.getFirstAsync<Task>(`SELECT completed FROM tasks WHERE id = ?`, [id]);
-    if (!task) return 0;
-
-    const newCompleted = task.completed === 1 ? 0 : 1;
+  async setTaskCompleted(id: string, completed: boolean): Promise<number> {
+    const newCompleted = Number(completed);
     const now = new Date().toISOString();
     const completedAt = newCompleted === 1 ? now : null;
 
     await this.db.runAsync(
-      `UPDATE tasks SET completed = ?, completed_at = ?, updated_at = ? WHERE id = ?`,
-      [newCompleted, completedAt, now, id]
+      `UPDATE tasks SET completed = ?, completed_at = ?, updated_at = ? WHERE id = ? AND completed <> ?`,
+      [newCompleted, completedAt, now, id, newCompleted]
     );
 
     return newCompleted;
@@ -124,6 +147,13 @@ export class TasksRepository {
    */
   async deleteTask(id: string): Promise<void> {
     await this.db.runAsync(`DELETE FROM tasks WHERE id = ?`, [id]);
+  }
+
+  async restoreTask(task: Task): Promise<void> {
+    await this.db.runAsync(`INSERT INTO tasks
+      (id, date_str, title, completed, completed_at, priority, notes, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [task.id, task.date_str, task.title, task.completed,
+      task.completed_at ?? null, task.priority, task.notes ?? null, task.created_at, task.updated_at]);
   }
 
   /**
@@ -141,17 +171,10 @@ export class TasksRepository {
    * Archives a year
    */
   async archiveYear(year: number, note?: string): Promise<void> {
-    const yearPattern = `${year}-%`;
-    const counts = await this.db.getFirstAsync<{ total: number; completed: number }>(
-      `SELECT COUNT(*) as total, SUM(completed) as completed FROM tasks WHERE date_str LIKE ?`,
-      [yearPattern]
-    );
-
-    const now = new Date().toISOString();
     await this.db.runAsync(
-      `INSERT OR REPLACE INTO year_archives (year, archived_at, note, total_tasks, completed_tasks)
-       VALUES (?, ?, ?, ?, ?)`,
-      [year, now, note || null, Number(counts?.total || 0), Number(counts?.completed || 0)]
+      `INSERT OR IGNORE INTO year_archives (year, archived_at, note, total_tasks, completed_tasks)
+       SELECT ?, ?, ?, COUNT(*), COALESCE(SUM(completed), 0) FROM tasks WHERE date_str LIKE ?`,
+      [year, new Date().toISOString(), note || null, `${year}-%`]
     );
   }
 
@@ -220,7 +243,6 @@ export class TasksRepository {
       return false;
     } else {
       const now = new Date().toISOString();
-      await this.db.runAsync(`DELETE FROM exam_days WHERE date_str = ?`, [dateStr]);
       await this.db.runAsync(
         `INSERT INTO break_days (date_str, created_at) VALUES (?, ?)`,
         [dateStr, now]
@@ -263,7 +285,6 @@ export class TasksRepository {
       return false;
     } else {
       const now = new Date().toISOString();
-      await this.db.runAsync(`DELETE FROM break_days WHERE date_str = ?`, [dateStr]);
       await this.db.runAsync(
         `INSERT INTO exam_days (date_str, created_at) VALUES (?, ?)`,
         [dateStr, now]
@@ -285,10 +306,13 @@ export class TasksRepository {
     const priority = params.priority || 'normal';
     const notes = params.notes && params.notes.trim() ? params.notes.trim() : null;
     const title = params.title.trim();
+    validateTaskFields(title, notes, priority);
+    const dates = [...new Set(params.date_strings)];
+    dates.forEach(validateDate);
     let count = 0;
 
     await this.db.withTransactionAsync(async () => {
-      for (const dateStr of params.date_strings) {
+      for (const dateStr of dates) {
         const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
         const now = new Date().toISOString();
         await this.db.runAsync(

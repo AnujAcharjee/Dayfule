@@ -41,7 +41,9 @@
             }
           ]
         }
-      ]
+      ],
+      "expo-sharing",
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true
