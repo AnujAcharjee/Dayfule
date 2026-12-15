@@ -1,45 +1,40 @@
 # Dayfule 🎯
 
-A minimalist, high-productivity mobile application built with **React Native (Expo SDK 58)** and **Expo Router** to plan daily todos and track your entire year's productivity in a single, unified view.
+A minimalist, 100% offline productivity and wake-up alarm mobile application built with **React Native (Expo SDK 58)** and **Expo Router** to plan daily todos, verify morning wake-ups, and track your entire year's progress in one unified view.
 
 ---
 
 ## ✨ Features
 
-- **Single-Page Year View**:
-  - View all 365 (or 366) days on a single page.
-  - Switch seamlessly between **12-Month Calendar Grid** and **Dense 52-Week Matrix**.
-  - Live year metrics: Completion rate (%), Current day streak 🔥, Total tasks completed, and Perfect days.
-- **Day Loaders**:
-  - Every day is represented as a micro circular SVG progress loader.
-  - Dynamically fills with vibrant rainbow gradients as tasks are completed.
-  - Highlights today with a distinct pulsing badge.
-- **Interactive Day Dropdown / Sheet**:
-  - Tap any day to open the tasks management sheet.
-  - Add tasks with priority tags (`High`, `Normal`, `Low`) and optional notes.
-  - Edit or delete planned tasks.
-  - Tick / check off tasks with tactile haptic feedback.
-- **Freezing at End of Day**:
-  - Once a day has concluded (past days), the loader and all its tasks **freeze automatically**.
-  - Preserves your genuine productivity history—users can view past days and tasks, but cannot alter or game the historical record.
-- **Rainbow Celebrations & Borders**:
-  - Plain, clean monochrome aesthetic (Deep Obsidian Dark Mode & Clean White Light Mode).
-  - Rainbow accent borders and celebration popup with dynamic confetti particles upon completing 100% of tasks for a day.
-- **Year Archives & History**:
-  - Move forward to upcoming years or look back at historical years.
-  - Archive completed years with one tap to lock the entire year.
-  - Instant access to archived past years from the archive drawer.
-- **Local-Only SQLite Storage**:
-  - Powered by `expo-sqlite` (WAL journal mode).
-  - Fast, privacy-first, on-device storage with zero external cloud dependencies.
-- **Android Home Screen Widget**:
-  - Keep today's planned todo list and daily completion percentage directly on your phone's home screen.
-  - Automatically updates when you add, edit, check off, or delete tasks in the app.
-  - Displays Break Day (pink `#FF8DA1`) and Exam Day (yellow `#FFD600`) status tags.
-  - Tap on the widget anytime to instantly open Dayfule.
-  - In-app 1-tap Pin button in the top header.
-- **Built for Android & iOS with EAS & Expo Go**:
-  - Configured with `eas.json` for APK preview builds and Google Play App Bundles.
+- **All-Months Year View**:
+  - View all 12 months (365 / 366 days) together in one scrollable view.
+  - Live year metrics: Weighted Task Success (%), Current day streak 🔥, Total tasks completed, and Perfect days.
+- **Day Loaders, Break Days & Exam Days**:
+  - Each day renders as a micro circular SVG progress ring that fills with rainbow gradients as tasks are completed.
+  - **Break Days**: Pink ring and icon; protects your streak and keeps rest days task- and alarm-free.
+  - **Exam Days**: Gold ring and completion icon; automatically adds a High-priority (`1.5×`) **Exam** task while letting you add more tasks.
+- **Weighted Priorities & Daily Tasks**:
+  - Tap any day (or use the Today Quick-Focus header card) to add, edit, complete, or undo-delete tasks.
+  - Priority weights count toward Task Success: **Low (`0.5×`)**, **Mid (`1×`)**, and **High (`1.5×`)**.
+  - Rainbow celebration popup with confetti particles when all tasks for Today are completed.
+- **Multi-Day Task Planner (`Plan`)**:
+  - Schedule recurring tasks across **1 Week**, **M–F (Weekdays)**, **2 Weeks**, **30 Days**, or custom calendar ranges with weekday filters.
+  - View active plans and bulk-remove upcoming uncompleted tasks without losing past history.
+- **Wake Up Alarm & 10-Min 5-Digit Math Check**:
+  - Schedule **1 alarm per day** (single day or **1 Week Ahead**), automatically creating a linked High-priority (`1.5×`) Wake Up task.
+  - Rings offline using Android `AlarmManager.setAlarmClock` + foreground ringtone/vibration + lock-screen screen (with local notification fallback in Expo Go).
+  - Turning off the alarm starts a persisted 10-minute timer to sum two random 5-digit numbers (`10000`–`99999`)—solving it marks the wake task complete; timing out marks **Still Sleeping**.
+- **Collapsible Side-Pull Bottom Dock**:
+  - Floating **Plan**, **Today**, and **Wake Up Alarm** icon buttons with a thin blue right-edge side-pull toggle to shrink or expand them anytime.
+- **Offline Reminders & Year Review**:
+  - Optional local **8:00 AM** planning reminder and **11:00 PM** daily review reminder.
+  - Offline Year Review export/sharing and one-tap Year Archiving.
+- **100% Offline Local SQLite Storage**:
+  - Powered by `expo-sqlite` (`dayfule.db`, WAL mode) with SQLite triggers freezing past days and archived years.
+  - Zero internet access, zero network requests, and zero cloud tracking.
+- **Android Home Screen Widget (`Dayfule Today`)**:
+  - Minimal scrollable widget showing Today's tasks, progress %, and Break/Exam status, with an optional **Private Widget** mode hiding task titles.
+  - Tap the widget to open Dayfule directly.
 
 ---
 
