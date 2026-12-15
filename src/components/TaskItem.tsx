@@ -133,8 +133,8 @@ export const TaskItem: React.FC<TaskItemProps> = React.memo(({
             )}
 
             {task.plan_id && (
-              <View style={[styles.metaBadge, { backgroundColor: 'rgba(255, 109, 0, 0.14)' }]}>
-                <Text style={[styles.metaBadgeText, { color: '#FF8A3D' }]}>PLAN</Text>
+              <View style={[styles.metaBadge, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
+                <Text style={[styles.metaBadgeText, { color: '#34D399' }]}>PLAN</Text>
               </View>
             )}
           </View>

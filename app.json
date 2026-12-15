@@ -43,7 +43,8 @@
         }
       ],
       "expo-sharing",
-      "expo-notifications"
+      "expo-notifications",
+      "./plugins/withWakeAlarm"
     ],
     "experiments": {
       "typedRoutes": true

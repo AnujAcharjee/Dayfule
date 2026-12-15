@@ -128,8 +128,8 @@ export const DayLoader: React.FC<DayLoaderProps> = React.memo(({
               />
             ) : day.isExamDay ? (
               <MaterialCommunityIcons
-                name="trophy"
-                size={Math.max(9, size * 0.44)}
+                name="trophy-outline"
+                size={Math.max(10, size * 0.46)}
                 color="#FFD600"
               />
             ) : isPerfect ? (

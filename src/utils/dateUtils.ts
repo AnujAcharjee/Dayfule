@@ -58,7 +58,10 @@ export const WEEKDAY_NAMES_MED = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat
  */
 export function generateYearDays(
   year: number,
-  taskAggregations: Record<string, { total: number; completed: number }> = {},
+  taskAggregations: Record<
+    string,
+    { total: number; completed: number; weightedTotal?: number; weightedCompleted?: number }
+  > = {},
   breakDays: Set<string> = new Set(),
   examDays: Set<string> = new Set()
 ): DayProgress[] {
@@ -71,9 +74,16 @@ export function generateYearDays(
 
   for (let i = 0; i < totalDays; i++) {
     const dateStr = formatDateKey(cursor);
-    const agg = taskAggregations[dateStr] || { total: 0, completed: 0 };
+    const agg = taskAggregations[dateStr] || {
+      total: 0,
+      completed: 0,
+      weightedTotal: 0,
+      weightedCompleted: 0,
+    };
     const totalTasks = agg.total;
     const completedTasks = agg.completed;
+    const weightedTotal = agg.weightedTotal ?? totalTasks;
+    const weightedCompleted = agg.weightedCompleted ?? completedTasks;
     const progress = totalTasks > 0 ? completedTasks / totalTasks : 0;
 
     const isToday = dateStr === todayKey;
@@ -91,6 +101,8 @@ export function generateYearDays(
       dayOfWeek: cursor.getDay(),
       totalTasks,
       completedTasks,
+      weightedTotal,
+      weightedCompleted,
       progress,
       isToday,
       isPast,
@@ -141,6 +153,8 @@ export function calculateYearStats(year: number, days: DayProgress[]): YearStats
 
   let totalTasks = 0;
   let completedTasks = 0;
+  let weightedTotal = 0;
+  let weightedCompleted = 0;
   let activeDays = 0;
   let perfectDays = 0;
   let daysPassed = 0;
@@ -152,6 +166,8 @@ export function calculateYearStats(year: number, days: DayProgress[]): YearStats
     if (!day.isFuture) {
       totalTasks += day.totalTasks;
       completedTasks += day.completedTasks;
+      weightedTotal += day.weightedTotal ?? day.totalTasks;
+      weightedCompleted += day.weightedCompleted ?? day.completedTasks;
     }
 
     const hadTasks = day.totalTasks > 0;
@@ -216,7 +232,8 @@ export function calculateYearStats(year: number, days: DayProgress[]): YearStats
 
   longestStreak = Math.max(longestStreak, currentStreak);
 
-  const completionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+  const completionRate =
+    weightedTotal > 0 ? Math.round((weightedCompleted / weightedTotal) * 100) : 0;
 
   return {
     year,

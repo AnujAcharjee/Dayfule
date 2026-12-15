@@ -92,7 +92,7 @@ export const ActivePlansList: React.FC<ActivePlansListProps> = ({
   if (loading) {
     return (
       <View style={styles.centerBox}>
-        <ActivityIndicator size="small" color="#FF6D00" />
+        <ActivityIndicator size="small" color="#10B981" />
       </View>
     );
   }
@@ -101,7 +101,7 @@ export const ActivePlansList: React.FC<ActivePlansListProps> = ({
     return (
       <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
         <View style={styles.emptyIconCircle}>
-          <MaterialCommunityIcons name="calendar-range" size={26} color="#FF6D00" />
+          <MaterialCommunityIcons name="calendar-range" size={26} color="#10B981" />
         </View>
         <Text style={[styles.emptyTitle, { color: colors.text }]}>No multi-day plans yet</Text>
         <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
@@ -184,7 +184,7 @@ export const ActivePlansList: React.FC<ActivePlansListProps> = ({
                     styles.progressFill,
                     {
                       width: `${Math.max(pct, plan.completedCount > 0 ? 6 : 0)}%`,
-                      backgroundColor: pct === 100 ? '#2ECC71' : '#FF6D00',
+                      backgroundColor: '#10B981',
                     },
                   ]}
                 />
@@ -216,7 +216,7 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 26,
-    backgroundColor: 'rgba(255, 109, 0, 0.14)',
+    backgroundColor: 'rgba(16, 185, 129, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#FF6D00',
+    backgroundColor: '#10B981',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,

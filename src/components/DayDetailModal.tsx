@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -127,26 +127,54 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
     }
   };
 
-  // Toggle break day status
-  const handleToggleBreakDay = async () => {
-    if (day.isFrozen) return;
+  const applyToggleBreakDay = async () => {
     try {
       const nowBreak = await repo.toggleBreakDay(day.date_str);
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setIsBreakDay(nowBreak);
-      if (nowBreak) setIsExamDay(false);
+      if (nowBreak) {
+        setIsExamDay(false);
+        setTasks([]);
+        setDeletedTask(null);
+      }
       onDayUpdated();
     } catch (err) {
       console.error('Toggle break day error', err);
     }
   };
 
-  // Toggle exam day status
+  // Toggle break day status (warn & clear existing tasks if turning on)
+  const handleToggleBreakDay = () => {
+    if (day.isFrozen) return;
+    if (!isBreakDay && tasks.length > 0) {
+      Alert.alert(
+        'Switch to Break Day?',
+        `Break days cannot have tasks. Turning on Break Day will remove ${tasks.length} ${
+          tasks.length === 1 ? 'task' : 'tasks'
+        } for this day.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Remove Tasks & Set Break',
+            style: 'destructive',
+            onPress: () => void applyToggleBreakDay(),
+          },
+        ]
+      );
+      return;
+    }
+    void applyToggleBreakDay();
+  };
+
+  // Toggle exam day status (auto-adds/removes "Exam" task)
   const handleToggleExamDay = async () => {
     if (day.isFrozen) return;
     try {
       const nowExam = await repo.toggleExamDay(day.date_str);
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setIsExamDay(nowExam);
       if (nowExam) setIsBreakDay(false);
+      await loadTasks();
       onDayUpdated();
     } catch (err) {
       console.error('Toggle exam day error', err);
@@ -299,14 +327,14 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                 <View style={styles.tagRow}>
                   {isBreakDay && (
                     <View style={[styles.statusTag, { backgroundColor: '#FF8DA1' }]}>
-                      <MaterialCommunityIcons name="coffee" size={10} color="#FFFFFF" style={{ marginRight: 2 }} />
+                      <MaterialCommunityIcons name="emoticon-happy-outline" size={11} color="#FFFFFF" style={{ marginRight: 2 }} />
                       <Text style={[styles.todayTagText, { color: '#FFFFFF' }]}>BREAK DAY</Text>
                     </View>
                   )}
 
                   {isExamDay && (
                     <View style={[styles.statusTag, { backgroundColor: '#FFD600' }]}>
-                      <MaterialCommunityIcons name="school" size={11} color="#000000" style={{ marginRight: 2 }} />
+                      <MaterialCommunityIcons name="trophy-outline" size={11} color="#000000" style={{ marginRight: 2 }} />
                       <Text style={[styles.todayTagText, { color: '#000000' }]}>EXAM DAY</Text>
                     </View>
                   )}
@@ -423,7 +451,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                     {isBreakDay ? (
                       <MaterialCommunityIcons name="emoticon-happy-outline" size={18} color="#FF8DA1" />
                     ) : isExamDay ? (
-                      <MaterialCommunityIcons name="trophy" size={16} color="#FFD600" />
+                      <MaterialCommunityIcons name="trophy-outline" size={17} color="#FFD600" />
                     ) : isPerfect ? (
                       <MaterialCommunityIcons name="check-bold" size={15} color="#2ECC71" />
                     ) : (
@@ -450,7 +478,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                     onPress={handleToggleBreakDay}
                   >
                     <MaterialCommunityIcons
-                      name={isBreakDay ? 'coffee' : 'coffee-outline'}
+                      name={isBreakDay ? 'emoticon-happy' : 'emoticon-happy-outline'}
                       size={13}
                       color={isBreakDay ? '#FFFFFF' : '#FF8DA1'}
                     />
@@ -476,7 +504,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                     onPress={handleToggleExamDay}
                   >
                     <MaterialCommunityIcons
-                      name={isExamDay ? 'school' : 'school-outline'}
+                      name={isExamDay ? 'trophy' : 'trophy-outline'}
                       size={13}
                       color={isExamDay ? '#000000' : '#FFD600'}
                     />
@@ -490,18 +518,20 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                     </Text>
                   </TouchableOpacity>
 
-                  {/* Add Task button in solid blue #0A84FF */}
-                  <TouchableOpacity
-                    activeOpacity={0.8}
-                    style={styles.blueAddButton}
-                    onPress={() => {
-                      setEditingTask(null);
-                      setShowEditor(true);
-                    }}
-                  >
-                    <MaterialCommunityIcons name="plus" size={14} color="#FFFFFF" />
-                    <Text style={styles.blueAddButtonText}>Add Task</Text>
-                  </TouchableOpacity>
+                  {/* Add Task button in solid blue #0A84FF (blocked on Break Days) */}
+                  {!isBreakDay && (
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      style={styles.blueAddButton}
+                      onPress={() => {
+                        setEditingTask(null);
+                        setShowEditor(true);
+                      }}
+                    >
+                      <MaterialCommunityIcons name="plus" size={14} color="#FFFFFF" />
+                      <Text style={styles.blueAddButtonText}>Add Task</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               )}
             </View>
@@ -542,7 +572,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                 <Text
                   style={[
                     styles.momentumCue,
-                    { color: isPerfect ? '#2ECC71' : '#FF8A3D' },
+                    { color: isPerfect ? '#2ECC71' : '#34D399' },
                   ]}
                 >
                   {isPerfect
@@ -586,7 +616,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                       onPress={handleToggleBreakDay}
                     >
                       <MaterialCommunityIcons
-                        name={isBreakDay ? 'check' : 'coffee'}
+                        name={isBreakDay ? 'check' : 'emoticon-happy-outline'}
                         size={16}
                         color={isBreakDay ? '#FFFFFF' : '#FF8DA1'}
                       />
@@ -606,7 +636,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                       onPress={handleToggleExamDay}
                     >
                       <MaterialCommunityIcons
-                        name={isExamDay ? 'check' : 'school'}
+                        name={isExamDay ? 'check' : 'trophy-outline'}
                         size={16}
                         color={isExamDay ? '#000000' : '#FFD600'}
                       />
@@ -615,17 +645,19 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                       </Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity
-                      style={styles.emptyBlueAddBtn}
-                      activeOpacity={0.8}
-                      onPress={() => {
-                        setEditingTask(null);
-                        setShowEditor(true);
-                      }}
-                    >
-                      <MaterialCommunityIcons name="plus" size={16} color="#FFFFFF" />
-                      <Text style={styles.emptyBlueAddBtnText}>Add Task</Text>
-                    </TouchableOpacity>
+                    {!isBreakDay && (
+                      <TouchableOpacity
+                        style={styles.emptyBlueAddBtn}
+                        activeOpacity={0.8}
+                        onPress={() => {
+                          setEditingTask(null);
+                          setShowEditor(true);
+                        }}
+                      >
+                        <MaterialCommunityIcons name="plus" size={16} color="#FFFFFF" />
+                        <Text style={styles.emptyBlueAddBtnText}>Add Task</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 )}
               </View>

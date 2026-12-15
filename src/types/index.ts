@@ -47,6 +47,8 @@ export interface DayProgress {
   dayOfWeek: number; // 0 (Sun) - 6 (Sat)
   totalTasks: number;
   completedTasks: number;
+  weightedTotal?: number;
+  weightedCompleted?: number;
   progress: number; // 0.0 to 1.0
   isToday: boolean;
   isPast: boolean;
@@ -94,4 +96,21 @@ export interface ThemeColors {
   frozenBg: string;
   frozenBorder: string;
   rainbow: readonly [string, string, ...string[]];
+}
+
+export type WakeAlarmStatus = 'scheduled' | 'ringing' | 'challenge' | 'awake' | 'missed';
+
+export interface WakeAlarm {
+  id: string;
+  date_str: string; // YYYY-MM-DD (1 alarm per day)
+  time_hm: string; // HH:MM (24-hour local)
+  task_id?: string | null;
+  status: WakeAlarmStatus;
+  challenge_num_a?: number | null;
+  challenge_num_b?: number | null;
+  challenge_expires_at?: string | null;
+  stopped_at?: string | null;
+  resolved_at?: string | null;
+  created_at: string;
+  updated_at: string;
 }

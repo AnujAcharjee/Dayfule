@@ -93,6 +93,32 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
     });
   }
 
+  // Non-destructive v3 -> v4 migration: add wake_alarms table (1 alarm per day)
+  const postV3 = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  if ((postV3?.user_version ?? 0) < 4) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS wake_alarms (
+          id TEXT PRIMARY KEY NOT NULL,
+          date_str TEXT NOT NULL UNIQUE,
+          time_hm TEXT NOT NULL,
+          task_id TEXT,
+          status TEXT NOT NULL DEFAULT 'scheduled',
+          challenge_num_a INTEGER,
+          challenge_num_b INTEGER,
+          challenge_expires_at TEXT,
+          stopped_at TEXT,
+          resolved_at TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_wake_alarms_date ON wake_alarms(date_str);
+        CREATE INDEX IF NOT EXISTS idx_wake_alarms_status ON wake_alarms(status);
+        PRAGMA user_version = 4;
+      `);
+    });
+  }
+
   for (const table of ['tasks', 'break_days', 'exam_days']) {
     for (const operation of ['INSERT', 'UPDATE', 'DELETE']) {
       const guardedRows = operation === 'UPDATE' ? ['OLD', 'NEW'] : [operation === 'INSERT' ? 'NEW' : 'OLD'];

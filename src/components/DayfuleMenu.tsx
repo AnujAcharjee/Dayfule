@@ -57,6 +57,7 @@ export function DayfuleMenu({
   const [preview, setPreview] = useState('');
   const [busy, setBusy] = useState(false);
   const [enabled, setEnabled] = useState(false);
+  const [morningEnabled, setMorningEnabled] = useState(false);
   const [deliveryStatus, setDeliveryStatus] = useState('');
   const [privateWidget, setPrivateWidget] = useState(false);
   const [activePlanCount, setActivePlanCount] = useState(0);
@@ -64,13 +65,15 @@ export function DayfuleMenu({
 
   const loadSummaryMeta = useCallback(async () => {
     try {
-      const [reminderSetting, widgetSetting, plans, status] = await Promise.all([
+      const [reminderSetting, morningSetting, widgetSetting, plans, status] = await Promise.all([
         repo.getSetting('dailyReminder'),
+        repo.getSetting('dailyMorningReminder'),
         repo.getSetting('privateWidget'),
         repo.getPlansWithProgress(),
         reminderSupported ? reminderDeliveryStatus() : Promise.resolve(''),
       ]);
       setEnabled(reminderSetting === 'on');
+      setMorningEnabled(morningSetting === 'on');
       setPrivateWidget(widgetSetting === 'on');
       setActivePlanCount(plans.filter((p) => p.upcomingEditableCount > 0).length);
       setDeliveryStatus(status);
@@ -145,7 +148,7 @@ export function DayfuleMenu({
     screen === 'plans'
       ? 'Multi-Day Plans'
       : screen === 'reminder'
-      ? 'Daily 11 PM Check-In'
+      ? 'Daily Reminders'
       : screen === 'review'
       ? 'Year Review Export'
       : 'Dayfule Menu';
@@ -221,8 +224,8 @@ export function DayfuleMenu({
                     setScreen('plans');
                   }}
                 >
-                  <View style={[styles.rowIconBox, { backgroundColor: 'rgba(255, 109, 0, 0.14)' }]}>
-                    <MaterialCommunityIcons name="calendar-range" size={19} color="#FF6D00" />
+                  <View style={[styles.rowIconBox, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
+                    <MaterialCommunityIcons name="calendar-range" size={19} color="#10B981" />
                   </View>
                   <View style={styles.rowTextCol}>
                     <Text style={[styles.rowTitle, { color: colors.text }]}>Manage Multi-Day Plans</Text>
@@ -279,8 +282,14 @@ export function DayfuleMenu({
                       style={styles.menuRow}
                       onPress={() =>
                         void run(async () => {
-                          setEnabled((await repo.getSetting('dailyReminder')) === 'on');
-                          setDeliveryStatus(await reminderDeliveryStatus());
+                          const [evening, morning, status] = await Promise.all([
+                            repo.getSetting('dailyReminder'),
+                            repo.getSetting('dailyMorningReminder'),
+                            reminderDeliveryStatus(),
+                          ]);
+                          setEnabled(evening === 'on');
+                          setMorningEnabled(morning === 'on');
+                          setDeliveryStatus(status);
                           setScreen('reminder');
                         })
                       }
@@ -289,9 +298,9 @@ export function DayfuleMenu({
                         <MaterialCommunityIcons name="bell-ring-outline" size={19} color="#AF52DE" />
                       </View>
                       <View style={styles.rowTextCol}>
-                        <Text style={[styles.rowTitle, { color: colors.text }]}>Daily 11 PM Check-In</Text>
+                        <Text style={[styles.rowTitle, { color: colors.text }]}>Daily Reminders</Text>
                         <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
-                          Nightly reminder to wrap up unfinished tasks
+                          8 AM plan today & 11 PM nightly check-in
                         </Text>
                       </View>
                       <View style={styles.rowRight}>
@@ -299,19 +308,23 @@ export function DayfuleMenu({
                           style={[
                             styles.statusPill,
                             {
-                              backgroundColor: enabled
-                                ? 'rgba(46, 204, 113, 0.16)'
-                                : colors.card,
+                              backgroundColor:
+                                enabled || morningEnabled
+                                  ? 'rgba(46, 204, 113, 0.16)'
+                                  : colors.card,
                             },
                           ]}
                         >
                           <Text
                             style={[
                               styles.statusPillText,
-                              { color: enabled ? '#2ECC71' : colors.textSecondary },
+                              {
+                                color:
+                                  enabled || morningEnabled ? '#2ECC71' : colors.textSecondary,
+                              },
                             ]}
                           >
-                            {enabled ? 'ON' : 'OFF'}
+                            {enabled || morningEnabled ? 'ON' : 'OFF'}
                           </Text>
                         </View>
                         <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
@@ -386,7 +399,7 @@ export function DayfuleMenu({
                   </View>
                   <Switch
                     value={mode === 'dark'}
-                    trackColor={{ false: colors.cardBorder, true: '#FF6D00' }}
+                    trackColor={{ false: colors.cardBorder, true: '#10B981' }}
                     onValueChange={toggleTheme}
                   />
                 </View>
@@ -509,63 +522,84 @@ export function DayfuleMenu({
 
           {screen === 'reminder' && (
             <View style={styles.subScreenWrap}>
-              <View style={[styles.infoCard, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
-                <View style={styles.infoCardHead}>
-                  <View style={[styles.rowIconBox, { backgroundColor: 'rgba(175, 82, 222, 0.15)' }]}>
-                    <MaterialCommunityIcons name="bell-ring" size={20} color="#AF52DE" />
+              <View style={[styles.groupCard, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder, marginBottom: 4 }]}>
+                {/* 8:00 AM Plan Today */}
+                <View style={styles.menuRow}>
+                  <View style={[styles.rowIconBox, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
+                    <MaterialCommunityIcons name="weather-sunny" size={19} color="#10B981" />
                   </View>
                   <View style={styles.rowTextCol}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>11:00 PM Daily Check-In</Text>
+                    <Text style={[styles.rowTitle, { color: colors.text }]}>8:00 AM · Plan Today</Text>
                     <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
-                      {enabled ? 'Scheduled daily in local time' : 'Currently turned off'}
+                      Morning nudge to plan your day’s tasks
                     </Text>
                   </View>
+                  <Switch
+                    disabled={busy}
+                    value={morningEnabled}
+                    trackColor={{ false: colors.cardBorder, true: '#10B981' }}
+                    onValueChange={(next) =>
+                      void run(async () => {
+                        if (next && !(await prepareReminder())) {
+                          Alert.alert(
+                            'Notifications are blocked',
+                            'Allow Dayfule notifications in system settings.'
+                          );
+                          return;
+                        }
+                        await reconcileReminder(next, 'morning');
+                        await repo.setSetting('dailyMorningReminder', next ? 'on' : 'off');
+                        setMorningEnabled(next);
+                        setDeliveryStatus(await reminderDeliveryStatus());
+                        onChange();
+                      })
+                    }
+                  />
                 </View>
 
-                <Text style={[styles.bodyCopy, { color: colors.textSecondary }]}>
-                  Sends a gentle nightly reminder at 11:00 PM with vibration (when system sound/vibration settings permit) so you never lose a streak before midnight.
-                </Text>
+                <View style={[styles.divider, { backgroundColor: colors.surfaceBorder }]} />
 
-                {!!deliveryStatus && (
-                  <View style={[styles.warningBox, { backgroundColor: 'rgba(255, 149, 0, 0.12)', borderColor: 'rgba(255, 149, 0, 0.35)' }]}>
-                    <MaterialCommunityIcons name="alert-circle-outline" size={16} color="#FF9500" />
-                    <Text style={styles.warningText}>{deliveryStatus}</Text>
+                {/* 11:00 PM Nightly Check-in */}
+                <View style={styles.menuRow}>
+                  <View style={[styles.rowIconBox, { backgroundColor: 'rgba(175, 82, 222, 0.14)' }]}>
+                    <MaterialCommunityIcons name="bell-ring-outline" size={19} color="#AF52DE" />
                   </View>
-                )}
+                  <View style={styles.rowTextCol}>
+                    <Text style={[styles.rowTitle, { color: colors.text }]}>11:00 PM · Nightly Check-In</Text>
+                    <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
+                      Evening reminder to review unfinished tasks
+                    </Text>
+                  </View>
+                  <Switch
+                    disabled={busy}
+                    value={enabled}
+                    trackColor={{ false: colors.cardBorder, true: '#AF52DE' }}
+                    onValueChange={(next) =>
+                      void run(async () => {
+                        if (next && !(await prepareReminder())) {
+                          Alert.alert(
+                            'Notifications are blocked',
+                            'Allow Dayfule notifications in system settings.'
+                          );
+                          return;
+                        }
+                        await reconcileReminder(next, 'evening');
+                        await repo.setSetting('dailyReminder', next ? 'on' : 'off');
+                        setEnabled(next);
+                        setDeliveryStatus(await reminderDeliveryStatus());
+                        onChange();
+                      })
+                    }
+                  />
+                </View>
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.85}
-                disabled={busy}
-                style={[
-                  styles.primaryBtn,
-                  { backgroundColor: enabled ? '#EF4444' : '#0A84FF' },
-                ]}
-                onPress={() =>
-                  void run(async () => {
-                    if (!enabled && !(await prepareReminder())) {
-                      Alert.alert(
-                        'Notifications are blocked',
-                        'Allow Dayfule notifications in system settings.'
-                      );
-                      return;
-                    }
-                    await reconcileReminder(!enabled);
-                    await repo.setSetting('dailyReminder', enabled ? 'off' : 'on');
-                    setEnabled(!enabled);
-                    setDeliveryStatus(await reminderDeliveryStatus());
-                    onChange();
-                  })
-                }
-              >
-                {busy ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                ) : (
-                  <Text style={styles.primaryBtnText}>
-                    {enabled ? 'Turn Reminder Off' : 'Enable 11:00 PM Reminder'}
-                  </Text>
-                )}
-              </TouchableOpacity>
+              {!!deliveryStatus && (
+                <View style={[styles.warningBox, { backgroundColor: 'rgba(255, 149, 0, 0.12)', borderColor: 'rgba(255, 149, 0, 0.35)' }]}>
+                  <MaterialCommunityIcons name="alert-circle-outline" size={16} color="#FF9500" />
+                  <Text style={styles.warningText}>{deliveryStatus}</Text>
+                </View>
+              )}
 
               <View style={styles.secondaryBtnRow}>
                 <TouchableOpacity
@@ -574,7 +608,7 @@ export function DayfuleMenu({
                   style={[styles.secondaryBtn, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}
                   onPress={() =>
                     void run(async () => {
-                      if (await prepareReminder()) await sendTestReminder();
+                      if (await prepareReminder()) await sendTestReminder('morning');
                       else
                         Alert.alert(
                           'Notifications are blocked',
@@ -584,7 +618,7 @@ export function DayfuleMenu({
                   }
                 >
                   <MaterialCommunityIcons name="send-outline" size={16} color={colors.text} />
-                  <Text style={[styles.secondaryBtnText, { color: colors.text }]}>Send Test</Text>
+                  <Text style={[styles.secondaryBtnText, { color: colors.text }]}>Test 8 AM</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -824,7 +858,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   countBadge: {
-    backgroundColor: '#FF6D00',
+    backgroundColor: '#10B981',
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 10,
@@ -865,7 +899,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FF6D00',
+    backgroundColor: '#10B981',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,

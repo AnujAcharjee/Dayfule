@@ -12,8 +12,6 @@ interface YearHeaderProps {
   stats: YearStats;
   onPrevYear: () => void;
   onNextYear: () => void;
-  viewMode: 'months' | 'dense';
-  onToggleViewMode: () => void;
   archived?: boolean;
   reminderEnabled?: boolean;
   todayDay?: DayProgress | null;
@@ -27,8 +25,6 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
   stats,
   onPrevYear,
   onNextYear,
-  viewMode,
-  onToggleViewMode,
   archived = false,
   reminderEnabled = false,
   todayDay,
@@ -86,7 +82,7 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
       stats.currentStreak > 0
         ? `${todayDone}/${todayTotal} done · Keep your ${stats.currentStreak}-day streak`
         : `${todayDone}/${todayTotal} done · Finish today to start a streak`;
-    focusColor = '#FF6D00';
+    focusColor = '#10B981';
   }
 
   return (
@@ -134,24 +130,6 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
         </View>
 
         <View style={styles.topActions}>
-          {/* View mode toggle */}
-          <TouchableOpacity
-            style={[styles.iconPill, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}
-            onPress={onToggleViewMode}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel={viewMode === 'months' ? 'Switch to compact grid' : 'Switch to month cards'}
-          >
-            <MaterialCommunityIcons
-              name={viewMode === 'months' ? 'view-grid-outline' : 'calendar-month-outline'}
-              size={16}
-              color={colors.text}
-            />
-            <Text style={[styles.pillText, { color: colors.text }]}>
-              {viewMode === 'months' ? 'Compact' : 'Months'}
-            </Text>
-          </TouchableOpacity>
-
           {/* Theme toggle */}
           <TouchableOpacity
             style={[styles.iconCircle, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}
@@ -279,9 +257,9 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
             <MaterialCommunityIcons
               name={
                 todayDay.isBreakDay
-                  ? 'coffee'
+                  ? 'emoticon-happy-outline'
                   : todayDay.isExamDay
-                  ? 'school'
+                  ? 'trophy-outline'
                   : todayComplete
                   ? 'check-bold'
                   : 'lightning-bolt'
@@ -300,7 +278,7 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
             </Text>
           </View>
 
-          {onQuickAddToday && !archived && (
+          {onQuickAddToday && !archived && !todayDay.isBreakDay && (
             <TouchableOpacity
               onPress={(e) => {
                 e.stopPropagation();
@@ -382,7 +360,7 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#FF6D00',
+    backgroundColor: '#10B981',
   },
   yearRow: {
     flexDirection: 'row',

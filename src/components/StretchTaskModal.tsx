@@ -31,6 +31,7 @@ import {
   WEEKDAY_NAMES_SHORT,
 } from '@/utils/dateUtils';
 import { ActivePlansList } from './ActivePlansList';
+import { PrioritySelector } from './PrioritySelector';
 
 if (
   Platform.OS === 'android' &&
@@ -42,6 +43,7 @@ if (
 interface StretchTaskModalProps {
   repo: TasksRepository;
   archiveYears: number[];
+  breakDays?: Set<string>;
   visible: boolean;
   initialTab?: 'create' | 'manage';
   onSave: (data: {
@@ -57,17 +59,20 @@ interface StretchTaskModalProps {
 
 const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 const WORK_WEEKDAYS = [1, 2, 3, 4, 5];
+const SAGE_GREEN = '#10B981';
+const SAGE_SOFT = '#34D399';
 
 export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
   repo,
   archiveYears,
+  breakDays,
   visible,
   initialTab = 'create',
   onSave,
   onPlansChanged,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const { height: windowHeight } = useWindowDimensions();
 
   const todayKey = getTodayKey();
@@ -75,6 +80,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
   const [startDate, setStartDate] = useState<string>(todayKey);
   const [endDate, setEndDate] = useState<string>(() => addDaysToDateKey(todayKey, 6));
   const [weekdays, setWeekdays] = useState<number[]>(ALL_WEEKDAYS);
+  const [showCustomDays, setShowCustomDays] = useState(false);
 
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
@@ -88,8 +94,8 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
 
   const maxSheetHeight =
     keyboardHeight > 0
-      ? Math.max(300, windowHeight - keyboardHeight - (Platform.OS === 'android' ? 24 : 44))
-      : windowHeight * 0.92;
+      ? Math.max(300, windowHeight - keyboardHeight - (Platform.OS === 'android' ? 20 : 40))
+      : windowHeight * 0.9;
 
   const [viewYearMonth, setViewYearMonth] = useState<{ year: number; month: number }>(() => {
     const today = new Date();
@@ -134,6 +140,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
       setStartDate(currentToday);
       setEndDate(addDaysToDateKey(currentToday, 6));
       setWeekdays(ALL_WEEKDAYS);
+      setShowCustomDays(false);
       setTitle('');
       setNotes('');
       setShowNotes(false);
@@ -158,9 +165,12 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
   const selectedDates = useMemo(
     () =>
       matchingDates.filter(
-        (date) => date >= todayKey && !archiveYears.includes(Number(date.slice(0, 4)))
+        (date) =>
+          date >= todayKey &&
+          !archiveYears.includes(Number(date.slice(0, 4))) &&
+          !breakDays?.has(date)
       ),
-    [matchingDates, todayKey, archiveYears]
+    [matchingDates, todayKey, archiveYears, breakDays]
   );
 
   const skippedCount = matchingDates.length - selectedDates.length;
@@ -168,12 +178,14 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
   const selectedDatesSet = useMemo(() => new Set(selectedDates), [selectedDates]);
   const weekdaysSet = useMemo(() => new Set(weekdays), [weekdays]);
 
-  const applyPreset = (daysCount: number, customWeekdays: number[]) => {
+  const applyPreset = (daysCount: number, customWeekdays: number[], expandCustom = false) => {
     const s = todayKey;
     const e = addDaysToDateKey(s, daysCount - 1);
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setStartDate(s);
     setEndDate(e);
     setWeekdays(customWeekdays);
+    setShowCustomDays(expandCustom);
 
     const startObj = parseDateKey(s);
     setViewYearMonth({
@@ -186,7 +198,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
   const toggleWeekday = (dayIdx: number) => {
     setWeekdays((prev) => {
       if (prev.includes(dayIdx)) {
-        if (prev.length === 1) return prev; // Keep at least 1 weekday active
+        if (prev.length === 1) return prev;
         return prev.filter((d) => d !== dayIdx);
       }
       return [...prev, dayIdx].sort((a, b) => a - b);
@@ -231,7 +243,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
     const daysInMonth = lastDayOfMonth.getDate();
     const startWeekday = firstDayOfMonth.getDay();
 
-    const cells: { dateStr?: string; dayNum?: number; dayOfWeek?: number }[] = [];
+    const cells: { dateStr?: string; dayNum?: number }[] = [];
     for (let i = 0; i < startWeekday; i++) {
       cells.push({});
     }
@@ -240,7 +252,6 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
       cells.push({
         dateStr: formatDateKey(date),
         dayNum: d,
-        dayOfWeek: date.getDay(),
       });
     }
     return cells;
@@ -279,21 +290,20 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
   if (!visible) return null;
 
   const isPreset7Daily =
+    !showCustomDays &&
     startDate === todayKey &&
     endDate === addDaysToDateKey(todayKey, 6) &&
     weekdays.length === 7;
   const isPresetWeekdays =
+    !showCustomDays &&
     startDate === todayKey &&
     endDate === addDaysToDateKey(todayKey, 6) &&
     weekdays.length === 5 &&
     WORK_WEEKDAYS.every((d) => weekdaysSet.has(d));
   const isPreset14Daily =
+    !showCustomDays &&
     startDate === todayKey &&
     endDate === addDaysToDateKey(todayKey, 13) &&
-    weekdays.length === 7;
-  const isPreset30Daily =
-    startDate === todayKey &&
-    endDate === addDaysToDateKey(todayKey, 29) &&
     weekdays.length === 7;
 
   return (
@@ -313,32 +323,19 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
             { backgroundColor: colors.surface, maxHeight: maxSheetHeight },
           ]}
         >
-          {/* Header */}
+          {/* Minimal Header */}
           <View style={styles.header}>
-            <View>
-              <View style={styles.headerBadgeRow}>
-                <Text style={[styles.headerTitle, { color: colors.text }]}>Task Planner</Text>
-                <View style={styles.stretchTag}>
-                  <MaterialCommunityIcons name="calendar-range" size={12} color="#FF6D00" />
-                  <Text style={styles.stretchTagText}>1-Week & Stretch</Text>
-                </View>
-              </View>
-              <Text style={[styles.headerSubtitle, { color: colors.textSecondary }]}>
-                {activeTab === 'create'
-                  ? 'Build a structured plan or manage existing ones'
-                  : 'Track or remove upcoming multi-day tasks'}
-              </Text>
-            </View>
+            <Text style={[styles.headerTitle, { color: colors.text }]}>Task Planner</Text>
             <TouchableOpacity
               onPress={onClose}
               style={[styles.closeBtn, { backgroundColor: colors.card }]}
               accessibilityLabel="Close planner"
             >
-              <MaterialCommunityIcons name="close" size={20} color={colors.textSecondary} />
+              <MaterialCommunityIcons name="close" size={19} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
-          {/* Segmented Tab Switcher */}
+          {/* Soft Segmented Tabs */}
           <View style={[styles.tabBar, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
             <TouchableOpacity
               activeOpacity={0.85}
@@ -348,21 +345,16 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
               }}
               style={[
                 styles.tabBtn,
-                activeTab === 'create' && { backgroundColor: '#FF6D00' },
+                activeTab === 'create' && styles.tabBtnActive,
               ]}
             >
-              <MaterialCommunityIcons
-                name="calendar-plus"
-                size={15}
-                color={activeTab === 'create' ? '#FFFFFF' : colors.textSecondary}
-              />
               <Text
                 style={[
                   styles.tabBtnText,
-                  { color: activeTab === 'create' ? '#FFFFFF' : colors.textSecondary },
+                  { color: activeTab === 'create' ? SAGE_SOFT : colors.textSecondary },
                 ]}
               >
-                Create Plan
+                New Plan
               </Text>
             </TouchableOpacity>
 
@@ -375,18 +367,13 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
               }}
               style={[
                 styles.tabBtn,
-                activeTab === 'manage' && { backgroundColor: '#FF6D00' },
+                activeTab === 'manage' && styles.tabBtnActive,
               ]}
             >
-              <MaterialCommunityIcons
-                name="format-list-checks"
-                size={15}
-                color={activeTab === 'manage' ? '#FFFFFF' : colors.textSecondary}
-              />
               <Text
                 style={[
                   styles.tabBtnText,
-                  { color: activeTab === 'manage' ? '#FFFFFF' : colors.textSecondary },
+                  { color: activeTab === 'manage' ? SAGE_SOFT : colors.textSecondary },
                 ]}
               >
                 Active Plans
@@ -395,317 +382,295 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
           </View>
 
           {activeTab === 'create' ? (
-            <ScrollView
-              ref={scrollRef}
-              style={styles.formScroll}
-              contentContainerStyle={styles.formScrollContent}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="interactive"
-            >
-              {/* Step 1: Task Details First */}
-              <Text style={[styles.label, { color: colors.textSecondary }]}>1. What is the task?</Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: error ? '#FF9500' : colors.cardBorder,
-                    color: colors.text,
-                  },
-                ]}
-                placeholder="e.g. 30m Workout, Read 20 Pages, LeetCode"
-                placeholderTextColor={colors.textMuted}
-                value={title}
-                onChangeText={(text) => {
-                  setTitle(text);
-                  if (error) setError('');
-                }}
-                returnKeyType={showNotes ? 'next' : 'done'}
-                onSubmitEditing={() => {
-                  if (showNotes) notesInputRef.current?.focus();
-                  else Keyboard.dismiss();
-                }}
-                onFocus={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
-              />
-              {error ? <Text style={styles.errorText}>{error}</Text> : null}
-
-              {/* Priority + Optional Notes Toggle */}
-              <View style={styles.priorityMetaRow}>
-                <View style={styles.priorityRow}>
-                  {(['low', 'normal', 'high'] as TaskPriority[]).map((p) => {
-                    const isSelected = priority === p;
-                    const pColor = p === 'high' ? '#AF52DE' : p === 'low' ? '#00C7BE' : '#FF9500';
-                    return (
-                      <TouchableOpacity
-                        key={p}
-                        activeOpacity={0.8}
-                        onPress={() => setPriority(p)}
-                        style={[
-                          styles.priorityOption,
-                          {
-                            backgroundColor: isSelected ? `${pColor}22` : colors.card,
-                            borderColor: isSelected ? pColor : colors.cardBorder,
-                          },
-                        ]}
-                      >
-                        <View style={[styles.priorityDot, { backgroundColor: pColor }]} />
-                        <Text
-                          style={[
-                            styles.priorityLabel,
-                            {
-                              color: isSelected ? colors.text : colors.textSecondary,
-                              fontWeight: isSelected ? '700' : '600',
-                            },
-                          ]}
-                        >
-                          {p.toUpperCase()}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                    setShowNotes((v) => !v);
-                  }}
-                  style={[
-                    styles.notesToggleBtn,
-                    {
-                      backgroundColor: showNotes ? 'rgba(10, 132, 255, 0.14)' : colors.card,
-                      borderColor: showNotes ? '#0A84FF' : colors.cardBorder,
-                    },
-                  ]}
-                >
-                  <MaterialCommunityIcons
-                    name={showNotes ? 'note-text' : 'note-plus-outline'}
-                    size={14}
-                    color={showNotes ? '#0A84FF' : colors.textSecondary}
-                  />
-                  <Text
-                    style={[
-                      styles.notesToggleText,
-                      { color: showNotes ? '#0A84FF' : colors.textSecondary },
-                    ]}
-                  >
-                    Note
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {showNotes && (
+            <>
+              <ScrollView
+                ref={scrollRef}
+                style={styles.formScroll}
+                contentContainerStyle={styles.formScrollContent}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="interactive"
+              >
+                {/* Clean Title Input */}
                 <TextInput
-                  ref={notesInputRef}
                   style={[
-                    styles.textArea,
+                    styles.input,
                     {
                       backgroundColor: colors.card,
-                      borderColor: colors.cardBorder,
+                      borderColor: error ? '#F59E0B' : colors.cardBorder,
                       color: colors.text,
                     },
                   ]}
-                  placeholder="Optional steps, reps, or links..."
+                  placeholder="What do you want to plan? (e.g. Workout)"
                   placeholderTextColor={colors.textMuted}
-                  value={notes}
-                  onChangeText={setNotes}
-                  multiline
-                  numberOfLines={3}
-                  textAlignVertical="top"
-                  onFocus={() => {
-                    setTimeout(() => scrollRef.current?.scrollTo({ y: 90, animated: true }), 80);
+                  value={title}
+                  onChangeText={(text) => {
+                    setTitle(text);
+                    if (error) setError('');
                   }}
+                  returnKeyType={showNotes ? 'next' : 'done'}
+                  onSubmitEditing={() => {
+                    if (showNotes) notesInputRef.current?.focus();
+                    else Keyboard.dismiss();
+                  }}
+                  onFocus={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
                 />
-              )}
+                {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-              {/* Step 2: Schedule Presets & Weekday Pattern */}
-              <Text style={[styles.label, { color: colors.textSecondary, marginTop: 16 }]}>
-                2. Schedule Duration & Days
-              </Text>
-              <View style={styles.presetRow}>
-                {[
-                  { label: '1 Week', active: isPreset7Daily, onPress: () => applyPreset(7, ALL_WEEKDAYS) },
-                  { label: 'M–F', active: isPresetWeekdays, onPress: () => applyPreset(7, WORK_WEEKDAYS) },
-                  { label: '2 Weeks', active: isPreset14Daily, onPress: () => applyPreset(14, ALL_WEEKDAYS) },
-                  { label: '30 Days', active: isPreset30Daily, onPress: () => applyPreset(30, ALL_WEEKDAYS) },
-                ].map((preset) => (
-                  <TouchableOpacity
-                    key={preset.label}
-                    activeOpacity={0.8}
-                    onPress={preset.onPress}
+                {/* Subtle Priority Dots + Note Toggle */}
+                <View style={styles.priorityWrap}>
+                  <PrioritySelector
+                    value={priority}
+                    onChange={setPriority}
+                    rightSlot={
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => {
+                          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                          setShowNotes((v) => !v);
+                        }}
+                        style={[
+                          styles.notesToggleBtn,
+                          {
+                            backgroundColor: showNotes ? 'rgba(16, 185, 129, 0.14)' : 'transparent',
+                            borderColor: showNotes ? SAGE_GREEN : colors.cardBorder,
+                          },
+                        ]}
+                      >
+                        <MaterialCommunityIcons
+                          name={showNotes ? 'note-text-outline' : 'plus'}
+                          size={14}
+                          color={showNotes ? SAGE_SOFT : colors.textSecondary}
+                        />
+                        <Text
+                          style={[
+                            styles.notesToggleText,
+                            { color: showNotes ? SAGE_SOFT : colors.textSecondary },
+                          ]}
+                        >
+                          Note
+                        </Text>
+                      </TouchableOpacity>
+                    }
+                  />
+                </View>
+
+                {showNotes && (
+                  <TextInput
+                    ref={notesInputRef}
                     style={[
-                      styles.presetBtn,
-                      preset.active
-                        ? styles.presetBtnActive
-                        : { backgroundColor: colors.card, borderColor: colors.cardBorder },
+                      styles.textArea,
+                      {
+                        backgroundColor: colors.card,
+                        borderColor: colors.cardBorder,
+                        color: colors.text,
+                      },
                     ]}
-                  >
-                    <Text
-                      style={[
-                        styles.presetBtnText,
-                        preset.active ? styles.presetBtnTextActive : { color: colors.textSecondary },
-                      ]}
-                    >
-                      {preset.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+                    placeholder="Optional routine steps or notes..."
+                    placeholderTextColor={colors.textMuted}
+                    value={notes}
+                    onChangeText={setNotes}
+                    multiline
+                    numberOfLines={2}
+                    textAlignVertical="top"
+                    onFocus={() => {
+                      setTimeout(() => scrollRef.current?.scrollTo({ y: 60, animated: true }), 80);
+                    }}
+                  />
+                )}
 
-              {/* Weekday Toggle Pills */}
-              <View style={styles.weekdayFilterRow}>
-                {WEEKDAY_NAMES_SHORT.map((letter, idx) => {
-                  const active = weekdaysSet.has(idx);
-                  return (
+                {/* Clean Duration Pills */}
+                <View style={styles.presetRow}>
+                  {[
+                    { label: '1 Week', active: isPreset7Daily, onPress: () => applyPreset(7, ALL_WEEKDAYS, false) },
+                    { label: 'Weekdays', active: isPresetWeekdays, onPress: () => applyPreset(7, WORK_WEEKDAYS, false) },
+                    { label: '2 Weeks', active: isPreset14Daily, onPress: () => applyPreset(14, ALL_WEEKDAYS, false) },
+                    {
+                      label: 'Custom',
+                      active: showCustomDays || (!isPreset7Daily && !isPresetWeekdays && !isPreset14Daily),
+                      onPress: () => {
+                        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                        setShowCustomDays((v) => !v);
+                      },
+                    },
+                  ].map((preset) => (
                     <TouchableOpacity
-                      key={idx}
-                      activeOpacity={0.75}
-                      onPress={() => toggleWeekday(idx)}
+                      key={preset.label}
+                      activeOpacity={0.8}
+                      onPress={preset.onPress}
                       style={[
-                        styles.weekdayChip,
-                        {
-                          backgroundColor: active ? 'rgba(255, 109, 0, 0.18)' : colors.card,
-                          borderColor: active ? '#FF6D00' : colors.cardBorder,
-                        },
+                        styles.presetBtn,
+                        preset.active
+                          ? styles.presetBtnActive
+                          : { backgroundColor: colors.card, borderColor: colors.cardBorder },
                       ]}
                     >
                       <Text
                         style={[
-                          styles.weekdayChipText,
-                          { color: active ? '#FF8A3D' : colors.textMuted },
+                          styles.presetBtnText,
+                          preset.active ? styles.presetBtnTextActive : { color: colors.textSecondary },
                         ]}
                       >
-                        {letter}
+                        {preset.label}
                       </Text>
                     </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              {/* Step 3: Calendar Range Map */}
-              <View style={[styles.calendarMapCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
-                <View style={styles.calendarHeaderRow}>
-                  <TouchableOpacity onPress={handlePrevMonth} style={styles.monthNavBtn}>
-                    <MaterialCommunityIcons name="chevron-left" size={20} color={colors.text} />
-                  </TouchableOpacity>
-
-                  <Text style={[styles.calendarMonthText, { color: colors.text }]}>
-                    {MONTH_NAMES[viewYearMonth.month]} {viewYearMonth.year}
-                  </Text>
-
-                  <TouchableOpacity onPress={handleNextMonth} style={styles.monthNavBtn}>
-                    <MaterialCommunityIcons name="chevron-right" size={20} color={colors.text} />
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.weekdayRow}>
-                  {WEEKDAY_NAMES_SHORT.map((w, idx) => (
-                    <Text key={idx} style={[styles.weekdayText, { color: colors.textMuted }]}>
-                      {w}
-                    </Text>
                   ))}
                 </View>
 
-                <View style={styles.daysGrid}>
-                  {calendarCells.map((cell, idx) => {
-                    if (!cell.dateStr) {
-                      return <View key={`pad-${idx}`} style={styles.dayCellContainer} />;
-                    }
-
-                    const dateStr = cell.dateStr;
-                    const isReadOnly =
-                      dateStr < todayKey || archiveYears.includes(Number(dateStr.slice(0, 4)));
-                    const inSpan = dateStr >= startDate && dateStr <= endDate && !isReadOnly;
-                    const isSelected = selectedDatesSet.has(dateStr);
-                    const isStart = dateStr === startDate;
-                    const isEnd = dateStr === endDate;
-                    const isCurrentDay = dateStr === todayKey;
-
-                    return (
-                      <TouchableOpacity
-                        key={dateStr}
-                        activeOpacity={isReadOnly ? 1 : 0.7}
-                        onPress={() => handleDayTap(dateStr)}
-                        style={[
-                          styles.dayCellContainer,
-                          inSpan && styles.dayCellSelectedTrack,
-                          isStart && !isReadOnly && styles.dayCellStartTrack,
-                          isEnd && !isReadOnly && styles.dayCellEndTrack,
-                        ]}
-                      >
-                        <View
+                {/* Expandable Weekday Filter Strip (only shown when Custom is toggled) */}
+                {showCustomDays && (
+                  <View style={styles.weekdayFilterRow}>
+                    {WEEKDAY_NAMES_SHORT.map((letter, idx) => {
+                      const active = weekdaysSet.has(idx);
+                      return (
+                        <TouchableOpacity
+                          key={idx}
+                          activeOpacity={0.75}
+                          onPress={() => toggleWeekday(idx)}
                           style={[
-                            styles.dayCellCircle,
-                            isSelected && styles.dayCellCircleHighlighted,
-                            (isStart || isEnd) && isSelected && styles.dayCellCircleEndpoint,
-                            isCurrentDay && !isSelected && styles.dayCellCurrentDay,
+                            styles.weekdayChip,
+                            {
+                              backgroundColor: active ? 'rgba(16, 185, 129, 0.16)' : colors.card,
+                              borderColor: active ? SAGE_GREEN : colors.cardBorder,
+                            },
                           ]}
                         >
                           <Text
                             style={[
-                              styles.dayCellNum,
-                              { color: isReadOnly ? colors.textMuted : colors.text },
-                              isSelected && styles.dayCellNumSelected,
-                              (isStart || isEnd) && isSelected && styles.dayCellNumEndpoint,
+                              styles.weekdayChipText,
+                              { color: active ? SAGE_SOFT : colors.textMuted },
                             ]}
                           >
-                            {cell.dayNum}
+                            {letter}
                           </Text>
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-
-                {/* Range Summary Bar */}
-                <View style={[styles.rangeSummaryBar, { borderTopColor: colors.surfaceBorder }]}>
-                  <View style={styles.rangeDatesBadge}>
-                    <Text style={[styles.rangeDatesText, { color: colors.text }]}>
-                      {formatDateShort(startDate)} → {formatDateShort(endDate)}
-                    </Text>
-                    <Text style={[styles.rangePatternSub, { color: colors.textSecondary }]}>
-                      {formatWeekdayMaskLabel(weekdays)}
-                      {skippedCount > 0 ? ` · ${skippedCount} locked skipped` : ''}
-                    </Text>
-                  </View>
-                  <View style={styles.rangeCountPill}>
-                    <MaterialCommunityIcons name="fire" size={13} color="#FF6D00" />
-                    <Text style={styles.rangeCountText}>
-                      {selectedDates.length} {selectedDates.length === 1 ? 'Day' : 'Days'}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              {/* Submit Button */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                disabled={saving}
-                style={[styles.saveButton, { backgroundColor: '#FF6D00' }]}
-                onPress={handleSave}
-              >
-                {saving ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                ) : (
-                  <View style={styles.saveBtnContent}>
-                    <MaterialCommunityIcons name="calendar-check" size={18} color="#FFFFFF" />
-                    <Text style={styles.saveText}>
-                      Create {selectedDates.length}-Day Plan
-                    </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
                   </View>
                 )}
-              </TouchableOpacity>
-            </ScrollView>
+
+                {/* Compact Calm Calendar */}
+                <View style={[styles.calendarMapCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+                  <View style={styles.calendarHeaderRow}>
+                    <TouchableOpacity onPress={handlePrevMonth} style={styles.monthNavBtn}>
+                      <MaterialCommunityIcons name="chevron-left" size={18} color={colors.textSecondary} />
+                    </TouchableOpacity>
+
+                    <Text style={[styles.calendarMonthText, { color: colors.text }]}>
+                      {MONTH_NAMES[viewYearMonth.month]} {viewYearMonth.year}
+                    </Text>
+
+                    <TouchableOpacity onPress={handleNextMonth} style={styles.monthNavBtn}>
+                      <MaterialCommunityIcons name="chevron-right" size={18} color={colors.textSecondary} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={styles.weekdayRow}>
+                    {WEEKDAY_NAMES_SHORT.map((w, idx) => (
+                      <Text key={idx} style={[styles.weekdayText, { color: colors.textMuted }]}>
+                        {w}
+                      </Text>
+                    ))}
+                  </View>
+
+                  <View style={styles.daysGrid}>
+                    {calendarCells.map((cell, idx) => {
+                      if (!cell.dateStr) {
+                        return <View key={`pad-${idx}`} style={styles.dayCellContainer} />;
+                      }
+
+                      const dateStr = cell.dateStr;
+                      const isReadOnly =
+                        dateStr < todayKey ||
+                        archiveYears.includes(Number(dateStr.slice(0, 4))) ||
+                        !!breakDays?.has(dateStr);
+                      const inSpan = dateStr >= startDate && dateStr <= endDate && !isReadOnly;
+                      const isSelected = selectedDatesSet.has(dateStr);
+                      const isStart = dateStr === startDate;
+                      const isEnd = dateStr === endDate;
+                      const isCurrentDay = dateStr === todayKey;
+
+                      return (
+                        <TouchableOpacity
+                          key={dateStr}
+                          activeOpacity={isReadOnly ? 1 : 0.7}
+                          onPress={() => handleDayTap(dateStr)}
+                          style={[
+                            styles.dayCellContainer,
+                            inSpan && styles.dayCellSelectedTrack,
+                            isStart && !isReadOnly && styles.dayCellStartTrack,
+                            isEnd && !isReadOnly && styles.dayCellEndTrack,
+                          ]}
+                        >
+                          <View
+                            style={[
+                              styles.dayCellCircle,
+                              isSelected && styles.dayCellCircleHighlighted,
+                              (isStart || isEnd) && isSelected && styles.dayCellCircleEndpoint,
+                              isCurrentDay && !isSelected && styles.dayCellCurrentDay,
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.dayCellNum,
+                                { color: isReadOnly ? colors.textMuted : colors.text },
+                                isSelected && styles.dayCellNumSelected,
+                                (isStart || isEnd) && isSelected && styles.dayCellNumEndpoint,
+                              ]}
+                            >
+                              {cell.dayNum}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+
+                  <View style={[styles.rangeSummaryBar, { borderTopColor: colors.surfaceBorder }]}>
+                    <Text style={[styles.rangeDatesText, { color: colors.textSecondary }]}>
+                      {formatDateShort(startDate)} – {formatDateShort(endDate)} · {formatWeekdayMaskLabel(weekdays)}
+                      {skippedCount > 0 ? ` (${skippedCount} skipped)` : ''}
+                    </Text>
+                    <Text style={styles.rangeCountText}>
+                      {selectedDates.length} {selectedDates.length === 1 ? 'day' : 'days'}
+                    </Text>
+                  </View>
+                </View>
+              </ScrollView>
+
+              {/* Pinned Bottom CTA — always visible above the fold */}
+              <View style={[styles.footerBar, { borderTopColor: colors.surfaceBorder }]}>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  disabled={saving}
+                  style={[
+                    styles.saveButton,
+                    {
+                      backgroundColor: mode === 'dark' ? '#24242D' : '#E2E8F0',
+                      borderColor: mode === 'dark' ? '#3A3A4A' : '#CBD5E1',
+                      borderWidth: 1,
+                    },
+                  ]}
+                  onPress={handleSave}
+                >
+                  {saving ? (
+                    <ActivityIndicator color={colors.text} size="small" />
+                  ) : (
+                    <Text style={[styles.saveText, { color: colors.text }]}>
+                      Save {selectedDates.length}-Day Plan
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </>
           ) : (
             <ScrollView
               style={styles.formScroll}
-              contentContainerStyle={styles.formScrollContent}
+              contentContainerStyle={styles.manageScrollContent}
               showsVerticalScrollIndicator={false}
             >
               <Text style={[styles.manageHint, { color: colors.textSecondary }]}>
-                Remove any upcoming 1-week or stretch plan in one tap. Past completed tasks stay permanently in your year grid.
+                Remove upcoming days of a plan in one tap. Past finished tasks stay untouched.
               </Text>
               <ActivePlansList
                 repo={repo}
@@ -724,15 +689,15 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
     justifyContent: 'flex-end',
   },
   sheetContainer: {
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingTop: 18,
-    paddingHorizontal: 20,
-    paddingBottom: Platform.OS === 'ios' ? 32 : 16,
+    paddingTop: 16,
+    paddingHorizontal: 18,
+    paddingBottom: Platform.OS === 'ios' ? 28 : 14,
     flexShrink: 1,
   },
   header: {
@@ -741,126 +706,71 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
   },
-  headerBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   headerTitle: {
-    fontSize: 20,
+    fontSize: 19,
     fontWeight: '800',
-    letterSpacing: -0.4,
-  },
-  stretchTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255, 109, 0, 0.14)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 109, 0, 0.3)',
-  },
-  stretchTagText: {
-    color: '#FF6D00',
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    marginTop: 2,
+    letterSpacing: -0.3,
   },
   closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabBar: {
     flexDirection: 'row',
-    borderRadius: 12,
+    borderRadius: 11,
     borderWidth: 1,
     padding: 3,
     gap: 4,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   tabBtn: {
     flex: 1,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: 9,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  tabBtnActive: {
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
   },
   tabBtnText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   formScroll: {
-    marginBottom: 0,
+    flexGrow: 0,
   },
   formScrollContent: {
-    paddingBottom: 24,
+    paddingBottom: 10,
   },
-  label: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    marginBottom: 8,
+  manageScrollContent: {
+    paddingBottom: 24,
   },
   input: {
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 11,
     fontSize: 15,
   },
-  priorityMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  priorityWrap: {
     marginTop: 10,
-  },
-  priorityRow: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 6,
-  },
-  priorityOption: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 9,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  priorityDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  priorityLabel: {
-    fontSize: 10,
-    letterSpacing: 0.4,
   },
   notesToggleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 9,
     borderWidth: 1,
   },
   notesToggleText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   textArea: {
     borderWidth: 1,
@@ -868,11 +778,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 14,
-    minHeight: 72,
+    minHeight: 60,
     marginTop: 10,
   },
   errorText: {
-    color: '#FF9500',
+    color: '#F59E0B',
     fontSize: 12,
     marginTop: 4,
     marginLeft: 4,
@@ -880,35 +790,36 @@ const styles = StyleSheet.create({
   presetRow: {
     flexDirection: 'row',
     gap: 6,
-    marginBottom: 10,
+    marginTop: 12,
+    marginBottom: 8,
   },
   presetBtn: {
     flex: 1,
-    paddingVertical: 8,
-    borderRadius: 10,
+    paddingVertical: 7,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
   },
   presetBtnActive: {
-    backgroundColor: '#FF6D00',
-    borderColor: '#FF6D00',
+    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+    borderColor: SAGE_GREEN,
   },
   presetBtnText: {
     fontSize: 11,
     fontWeight: '700',
   },
   presetBtnTextActive: {
-    color: '#FFFFFF',
+    color: SAGE_SOFT,
   },
   weekdayFilterRow: {
     flexDirection: 'row',
     gap: 6,
-    marginBottom: 10,
+    marginBottom: 8,
   },
   weekdayChip: {
     flex: 1,
-    height: 30,
+    height: 28,
     borderRadius: 8,
     borderWidth: 1,
     alignItems: 'center',
@@ -916,24 +827,23 @@ const styles = StyleSheet.create({
   },
   weekdayChipText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   calendarMapCard: {
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 12,
-    marginBottom: 6,
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
   calendarHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 4,
   },
   calendarMonthText: {
     fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: -0.2,
+    fontWeight: '700',
   },
   monthNavBtn: {
     padding: 4,
@@ -941,13 +851,13 @@ const styles = StyleSheet.create({
   },
   weekdayRow: {
     flexDirection: 'row',
-    marginBottom: 4,
+    marginBottom: 2,
   },
   weekdayText: {
     flex: 1,
     textAlign: 'center',
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   daysGrid: {
     flexDirection: 'row',
@@ -955,36 +865,35 @@ const styles = StyleSheet.create({
   },
   dayCellContainer: {
     width: `${100 / 7}%`,
-    aspectRatio: 1.15,
+    height: 31,
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 1,
   },
   dayCellSelectedTrack: {
-    backgroundColor: 'rgba(255, 109, 0, 0.12)',
+    backgroundColor: 'rgba(16, 185, 129, 0.11)',
   },
   dayCellStartTrack: {
     borderTopLeftRadius: 12,
     borderBottomLeftRadius: 12,
-    backgroundColor: 'rgba(255, 109, 0, 0.22)',
+    backgroundColor: 'rgba(16, 185, 129, 0.18)',
   },
   dayCellEndTrack: {
     borderTopRightRadius: 12,
     borderBottomRightRadius: 12,
-    backgroundColor: 'rgba(255, 109, 0, 0.22)',
+    backgroundColor: 'rgba(16, 185, 129, 0.18)',
   },
   dayCellCircle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dayCellCircleHighlighted: {
-    backgroundColor: 'rgba(255, 109, 0, 0.3)',
+    backgroundColor: 'rgba(16, 185, 129, 0.25)',
   },
   dayCellCircleEndpoint: {
-    backgroundColor: '#FF6D00',
+    backgroundColor: SAGE_GREEN,
   },
   dayCellCurrentDay: {
     borderWidth: 1,
@@ -992,10 +901,10 @@ const styles = StyleSheet.create({
   },
   dayCellNum: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   dayCellNumSelected: {
-    color: '#FFA800',
+    color: SAGE_SOFT,
     fontWeight: '700',
   },
   dayCellNumEndpoint: {
@@ -1006,49 +915,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 10,
-    paddingTop: 9,
+    marginTop: 6,
+    paddingTop: 7,
     borderTopWidth: 1,
   },
-  rangeDatesBadge: {
-    flex: 1,
-    paddingRight: 8,
-  },
   rangeDatesText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  rangePatternSub: {
     fontSize: 11,
-    marginTop: 1,
-  },
-  rangeCountPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: 'rgba(255, 109, 0, 0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 109, 0, 0.35)',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 12,
+    fontWeight: '600',
   },
   rangeCountText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#FFA800',
+    color: SAGE_SOFT,
+  },
+  footerBar: {
+    paddingTop: 10,
+    borderTopWidth: 1,
   },
   saveButton: {
-    marginTop: 14,
-    borderRadius: 14,
-    paddingVertical: 14,
+    borderRadius: 13,
+    paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  saveBtnContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
   },
   saveText: {
     color: '#FFFFFF',

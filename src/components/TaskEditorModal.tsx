@@ -18,6 +18,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Task, TaskPriority } from '@/types';
 import { useTheme } from '@/context/ThemeContext';
 import { formatDateShort } from '@/utils/dateUtils';
+import { PrioritySelector } from './PrioritySelector';
 
 if (
   Platform.OS === 'android' &&
@@ -206,71 +207,40 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
             <Text style={[styles.label, { color: colors.textSecondary, marginTop: 14 }]}>
               Priority
             </Text>
-            <View style={styles.priorityMetaRow}>
-              <View style={styles.priorityRow}>
-                {(['low', 'normal', 'high'] as TaskPriority[]).map((p) => {
-                  const isSelected = priority === p;
-                  const pColor = p === 'high' ? '#AF52DE' : p === 'low' ? '#00C7BE' : '#FF9500';
-
-                  return (
-                    <TouchableOpacity
-                      key={p}
-                      activeOpacity={0.8}
-                      onPress={() => setPriority(p)}
-                      style={[
-                        styles.priorityOption,
-                        {
-                          backgroundColor: isSelected ? `${pColor}25` : colors.card,
-                          borderColor: isSelected ? pColor : colors.cardBorder,
-                        },
-                      ]}
-                    >
-                      <View style={[styles.priorityDot, { backgroundColor: pColor }]} />
-                      <Text
-                        style={[
-                          styles.priorityLabel,
-                          {
-                            color: isSelected ? colors.text : colors.textSecondary,
-                            fontWeight: isSelected ? '700' : '500',
-                          },
-                        ]}
-                      >
-                        {p.toUpperCase()}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                  setShowNotes((v) => !v);
-                }}
-                style={[
-                  styles.notesToggleBtn,
-                  {
-                    backgroundColor: showNotes ? 'rgba(10, 132, 255, 0.14)' : colors.card,
-                    borderColor: showNotes ? '#0A84FF' : colors.cardBorder,
-                  },
-                ]}
-              >
-                <MaterialCommunityIcons
-                  name={showNotes ? 'note-text' : 'note-plus-outline'}
-                  size={14}
-                  color={showNotes ? '#0A84FF' : colors.textSecondary}
-                />
-                <Text
+            <PrioritySelector
+              value={priority}
+              onChange={setPriority}
+              rightSlot={
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                    setShowNotes((v) => !v);
+                  }}
                   style={[
-                    styles.notesToggleText,
-                    { color: showNotes ? '#0A84FF' : colors.textSecondary },
+                    styles.notesToggleBtn,
+                    {
+                      backgroundColor: showNotes ? 'rgba(10, 132, 255, 0.14)' : colors.card,
+                      borderColor: showNotes ? '#0A84FF' : colors.cardBorder,
+                    },
                   ]}
                 >
-                  Note
-                </Text>
-              </TouchableOpacity>
-            </View>
+                  <MaterialCommunityIcons
+                    name={showNotes ? 'note-text' : 'note-plus-outline'}
+                    size={14}
+                    color={showNotes ? '#0A84FF' : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.notesToggleText,
+                      { color: showNotes ? '#0A84FF' : colors.textSecondary },
+                    ]}
+                  >
+                    Note
+                  </Text>
+                </TouchableOpacity>
+              }
+            />
 
             {/* Quick Repeat Schedule (only when creating a new task) */}
             {!isEditing && (
@@ -285,7 +255,7 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
                     { key: 'weekdays' as const, label: 'Weekdays', icon: 'briefcase-outline' as const },
                   ].map((opt) => {
                     const active = repeat === opt.key;
-                    const accentColor = opt.key === 'single' ? '#0A84FF' : '#FF6D00';
+                    const accentColor = opt.key === 'single' ? '#0A84FF' : '#10B981';
                     return (
                       <TouchableOpacity
                         key={opt.key}
@@ -356,7 +326,7 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
               activeOpacity={0.85}
               style={[
                 styles.saveButton,
-                { backgroundColor: repeat === 'single' ? '#0A84FF' : '#FF6D00' },
+                { backgroundColor: repeat === 'single' ? '#0A84FF' : '#10B981' },
               ]}
               onPress={handleSave}
             >
