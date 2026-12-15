@@ -66,7 +66,7 @@ export const DayLoader: React.FC<DayLoaderProps> = React.memo(({
             </LinearGradient>
           </Defs>
 
-          {/* If Break Day: full round pink #FF8DA1 */}
+          {/* If Break Day: pink ring #FF8DA1 */}
           {day.isBreakDay ? (
             <Circle
               cx={size / 2}
@@ -74,17 +74,17 @@ export const DayLoader: React.FC<DayLoaderProps> = React.memo(({
               r={radius}
               stroke="#FF8DA1"
               strokeWidth={strokeWidth}
-              fill="#FF8DA1"
+              fill="transparent"
             />
           ) : day.isExamDay ? (
-            /* If Exam Day: full round yellow #FFD600 */
+            /* If Exam Day: yellow ring #FFD600 */
             <Circle
               cx={size / 2}
               cy={size / 2}
               r={radius}
               stroke="#FFD600"
               strokeWidth={strokeWidth}
-              fill="#FFD600"
+              fill="transparent"
             />
           ) : (
             <>
@@ -121,47 +121,17 @@ export const DayLoader: React.FC<DayLoaderProps> = React.memo(({
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <View style={styles.centerContainer}>
             {day.isBreakDay ? (
-              showDayNumber ? (
-                <Text
-                  style={[
-                    styles.dayText,
-                    {
-                      fontSize: Math.max(8, size * 0.36),
-                      color: '#FFFFFF',
-                      fontWeight: '800',
-                    },
-                  ]}
-                >
-                  {day.dayOfMonth}
-                </Text>
-              ) : (
-                <MaterialCommunityIcons
-                  name="coffee"
-                  size={Math.max(9, size * 0.44)}
-                  color="#FFFFFF"
-                />
-              )
+              <MaterialCommunityIcons
+                name="emoticon-happy-outline"
+                size={Math.max(10, size * 0.48)}
+                color="#FF8DA1"
+              />
             ) : day.isExamDay ? (
-              showDayNumber ? (
-                <Text
-                  style={[
-                    styles.dayText,
-                    {
-                      fontSize: Math.max(8, size * 0.36),
-                      color: '#000000',
-                      fontWeight: '800',
-                    },
-                  ]}
-                >
-                  {day.dayOfMonth}
-                </Text>
-              ) : (
-                <MaterialCommunityIcons
-                  name="school"
-                  size={Math.max(9, size * 0.44)}
-                  color="#000000"
-                />
-              )
+              <MaterialCommunityIcons
+                name="trophy"
+                size={Math.max(9, size * 0.44)}
+                color="#FFD600"
+              />
             ) : isPerfect ? (
               <MaterialCommunityIcons
                 name="check"

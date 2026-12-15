@@ -380,7 +380,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                       r={radius}
                       stroke="#FF8DA1"
                       strokeWidth={strokeWidth}
-                      fill="#FF8DA1"
+                      fill="transparent"
                     />
                   ) : isExamDay ? (
                     <Circle
@@ -389,7 +389,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                       r={radius}
                       stroke="#FFD600"
                       strokeWidth={strokeWidth}
-                      fill="#FFD600"
+                      fill="transparent"
                     />
                   ) : (
                     <>
@@ -421,9 +421,9 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                 <View style={StyleSheet.absoluteFill} pointerEvents="none">
                   <View style={styles.loaderCenter}>
                     {isBreakDay ? (
-                      <MaterialCommunityIcons name="coffee" size={16} color="#FFFFFF" />
+                      <MaterialCommunityIcons name="emoticon-happy-outline" size={18} color="#FF8DA1" />
                     ) : isExamDay ? (
-                      <MaterialCommunityIcons name="school" size={16} color="#000000" />
+                      <MaterialCommunityIcons name="trophy" size={16} color="#FFD600" />
                     ) : isPerfect ? (
                       <MaterialCommunityIcons name="check-bold" size={15} color="#2ECC71" />
                     ) : (
