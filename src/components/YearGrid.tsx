@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
   },
   monthsContent: {
     paddingHorizontal: 16,
-    paddingBottom: 40,
+    paddingBottom: 88,
     gap: 12,
   },
   monthCard: {

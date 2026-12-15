@@ -66,6 +66,33 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
     }
   }
 
+  // Non-destructive v2 -> v3 migration: add task_plans and nullable tasks.plan_id
+  const currentVersion = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  if ((currentVersion?.user_version ?? 0) < 3) {
+    const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(tasks)');
+    const hasPlanId = columns.some((col) => col.name === 'plan_id');
+
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS task_plans (
+          id TEXT PRIMARY KEY NOT NULL,
+          title TEXT NOT NULL,
+          notes TEXT,
+          priority TEXT NOT NULL DEFAULT 'normal',
+          start_date TEXT NOT NULL,
+          end_date TEXT NOT NULL,
+          weekdays_mask TEXT NOT NULL DEFAULT '0,1,2,3,4,5,6',
+          created_at TEXT NOT NULL
+        );
+      `);
+      if (!hasPlanId) {
+        await db.execAsync(`ALTER TABLE tasks ADD COLUMN plan_id TEXT;`);
+      }
+      await db.execAsync(`CREATE INDEX IF NOT EXISTS idx_tasks_plan ON tasks(plan_id);`);
+      await db.execAsync('PRAGMA user_version = 3');
+    });
+  }
+
   for (const table of ['tasks', 'break_days', 'exam_days']) {
     for (const operation of ['INSERT', 'UPDATE', 'DELETE']) {
       const guardedRows = operation === 'UPDATE' ? ['OLD', 'NEW'] : [operation === 'INSERT' ? 'NEW' : 'OLD'];

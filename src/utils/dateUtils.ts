@@ -50,6 +50,7 @@ export const MONTH_NAMES_SHORT = [
 ];
 
 export const WEEKDAY_NAMES_SHORT = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+export const WEEKDAY_NAMES_MED = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /**
  * Generates all DayProgress objects for a full year (365 or 366 days)
@@ -276,4 +277,31 @@ export function addDaysToDateKey(dateStr: string, daysToAdd: number): string {
   const date = parseDateKey(dateStr);
   date.setDate(date.getDate() + daysToAdd);
   return formatDateKey(date);
+}
+
+/**
+ * Filters a date range by allowed weekday indices (0=Sun..6=Sat).
+ */
+export function getDateRangeWithWeekdays(
+  startDateStr: string,
+  endDateStr: string,
+  weekdays: number[] = [0, 1, 2, 3, 4, 5, 6]
+): string[] {
+  const allowed = new Set(weekdays);
+  if (allowed.size === 0) return [];
+  return getDateRangeArray(startDateStr, endDateStr).filter((dateStr) =>
+    allowed.has(parseDateKey(dateStr).getDay())
+  );
+}
+
+/**
+ * Formats an array of weekday indices (0=Sun..6=Sat) into a concise label.
+ */
+export function formatWeekdayMaskLabel(weekdays: number[]): string {
+  const unique = [...new Set(weekdays)].filter((d) => d >= 0 && d <= 6).sort((a, b) => a - b);
+  if (unique.length === 7) return 'Every day';
+  if (unique.length === 5 && unique.every((d, i) => d === i + 1)) return 'Weekdays (M–F)';
+  if (unique.length === 2 && unique[0] === 0 && unique[1] === 6) return 'Weekends';
+  if (unique.length === 0) return 'No days selected';
+  return unique.map((d) => WEEKDAY_NAMES_MED[d]).join(', ');
 }

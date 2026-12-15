@@ -1,6 +1,6 @@
 import { SQLiteDatabase } from 'expo-sqlite';
-import { Task, YearArchive, TaskPriority } from '@/types';
-import { formatDateKey, parseDateKey } from '@/utils/dateUtils';
+import { Task, YearArchive, TaskPriority, TaskPlan, PlanSummary } from '@/types';
+import { formatDateKey, getTodayKey, parseDateKey } from '@/utils/dateUtils';
 
 function validateTaskFields(title: string, notes: string | null, priority: TaskPriority) {
   if (!title.trim() || title.trim().length > 200) throw new Error('Enter a title of 1–200 characters.');
@@ -76,18 +76,20 @@ export class TasksRepository {
     title: string;
     priority?: TaskPriority;
     notes?: string | null;
+    plan_id?: string | null;
   }): Promise<Task> {
     const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
     const now = new Date().toISOString();
     const priority = params.priority || 'normal';
     const notes = params.notes || null;
+    const planId = params.plan_id ?? null;
     validateDate(params.date_str);
     validateTaskFields(params.title, notes, priority);
 
     await this.db.runAsync(
-      `INSERT INTO tasks (id, date_str, title, completed, completed_at, priority, notes, created_at, updated_at)
-       VALUES (?, ?, ?, 0, NULL, ?, ?, ?, ?)`,
-      [id, params.date_str, params.title.trim(), priority, notes, now, now]
+      `INSERT INTO tasks (id, date_str, title, completed, completed_at, priority, notes, plan_id, created_at, updated_at)
+       VALUES (?, ?, ?, 0, NULL, ?, ?, ?, ?, ?)`,
+      [id, params.date_str, params.title.trim(), priority, notes, planId, now, now]
     );
 
     return {
@@ -98,6 +100,7 @@ export class TasksRepository {
       completed_at: null,
       priority,
       notes,
+      plan_id: planId,
       created_at: now,
       updated_at: now,
     };
@@ -150,10 +153,23 @@ export class TasksRepository {
   }
 
   async restoreTask(task: Task): Promise<void> {
-    await this.db.runAsync(`INSERT INTO tasks
-      (id, date_str, title, completed, completed_at, priority, notes, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [task.id, task.date_str, task.title, task.completed,
-      task.completed_at ?? null, task.priority, task.notes ?? null, task.created_at, task.updated_at]);
+    await this.db.runAsync(
+      `INSERT INTO tasks
+      (id, date_str, title, completed, completed_at, priority, notes, plan_id, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        task.id,
+        task.date_str,
+        task.title,
+        task.completed,
+        task.completed_at ?? null,
+        task.priority,
+        task.notes ?? null,
+        task.plan_id ?? null,
+        task.created_at,
+        task.updated_at,
+      ]
+    );
   }
 
   /**
@@ -294,36 +310,213 @@ export class TasksRepository {
   }
 
   /**
-   * Batch creates the same task for an array of date strings.
-   * Runs inside an SQLite transaction for maximum performance and atomicity.
+   * Batch creates a structured multi-day task plan and links all generated tasks via plan_id.
+   * Runs atomically inside an SQLite transaction.
+   */
+  async createPlanWithTasks(params: {
+    date_strings: string[];
+    title: string;
+    priority?: TaskPriority;
+    notes?: string | null;
+    weekdays?: number[];
+  }): Promise<{ planId: string; count: number }> {
+    const priority = params.priority || 'normal';
+    const notes = params.notes && params.notes.trim() ? params.notes.trim() : null;
+    const title = params.title.trim();
+    validateTaskFields(title, notes, priority);
+
+    const dates = [...new Set(params.date_strings)].sort();
+    if (dates.length === 0) throw new Error('Select at least 1 editable day.');
+    dates.forEach(validateDate);
+
+    const weekdays = (params.weekdays && params.weekdays.length > 0
+      ? [...new Set(params.weekdays)]
+      : [0, 1, 2, 3, 4, 5, 6]
+    ).sort((a, b) => a - b);
+
+    const planId = `plan-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+    const now = new Date().toISOString();
+    const startDate = dates[0];
+    const endDate = dates[dates.length - 1];
+    const weekdaysMask = weekdays.join(',');
+    let count = 0;
+
+    await this.db.withTransactionAsync(async () => {
+      await this.db.runAsync(
+        `INSERT INTO task_plans (id, title, notes, priority, start_date, end_date, weekdays_mask, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [planId, title, notes, priority, startDate, endDate, weekdaysMask, now]
+      );
+
+      for (const dateStr of dates) {
+        const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+        await this.db.runAsync(
+          `INSERT INTO tasks (id, date_str, title, completed, completed_at, priority, notes, plan_id, created_at, updated_at)
+           VALUES (?, ?, ?, 0, NULL, ?, ?, ?, ?, ?)`,
+          [id, dateStr, title, priority, notes, planId, now, now]
+        );
+        count++;
+      }
+    });
+
+    return { planId, count };
+  }
+
+  /**
+   * Batch creates the same task for an array of date strings as a tracked plan.
    */
   async createTasksForDateRange(params: {
     date_strings: string[];
     title: string;
     priority?: TaskPriority;
     notes?: string | null;
+    weekdays?: number[];
   }): Promise<number> {
-    const priority = params.priority || 'normal';
-    const notes = params.notes && params.notes.trim() ? params.notes.trim() : null;
-    const title = params.title.trim();
-    validateTaskFields(title, notes, priority);
-    const dates = [...new Set(params.date_strings)];
-    dates.forEach(validateDate);
-    let count = 0;
+    const { count } = await this.createPlanWithTasks(params);
+    return count;
+  }
+
+  /**
+   * Lists structured task plans plus any pre-migration repeated upcoming tasks
+   * (without modifying existing rows) so users can manage and remove them cleanly.
+   */
+  async getPlansWithProgress(): Promise<PlanSummary[]> {
+    const todayKey = getTodayKey();
+    const archivedYears = new Set((await this.getArchivedYears()).map((a) => a.year));
+
+    const [plans, plannedTasks, unlinkedUpcoming] = await Promise.all([
+      this.db.getAllAsync<TaskPlan>(`SELECT * FROM task_plans ORDER BY created_at DESC`),
+      this.db.getAllAsync<Pick<Task, 'plan_id' | 'date_str' | 'completed'>>(
+        `SELECT plan_id, date_str, completed FROM tasks WHERE plan_id IS NOT NULL ORDER BY date_str ASC`
+      ),
+      this.db.getAllAsync<Pick<Task, 'id' | 'date_str' | 'title' | 'priority' | 'notes' | 'completed'>>(
+        `SELECT id, date_str, title, priority, notes, completed FROM tasks
+         WHERE plan_id IS NULL AND date_str >= ? ORDER BY date_str ASC`,
+        [todayKey]
+      ),
+    ]);
+
+    const tasksByPlan = new Map<string, Pick<Task, 'plan_id' | 'date_str' | 'completed'>[]>();
+    for (const row of plannedTasks) {
+      if (!row.plan_id) continue;
+      const list = tasksByPlan.get(row.plan_id) ?? [];
+      list.push(row);
+      tasksByPlan.set(row.plan_id, list);
+    }
+
+    const summaries: PlanSummary[] = [];
+
+    for (const plan of plans) {
+      const linked = tasksByPlan.get(plan.id) ?? [];
+      if (linked.length === 0) continue;
+
+      const completedCount = linked.filter((t) => t.completed === 1).length;
+      const upcomingEditableCount = linked.filter(
+        (t) => t.date_str >= todayKey && !archivedYears.has(Number(t.date_str.slice(0, 4)))
+      ).length;
+
+      const weekdays = plan.weekdays_mask
+        .split(',')
+        .map(Number)
+        .filter((d) => !isNaN(d) && d >= 0 && d <= 6);
+
+      summaries.push({
+        id: plan.id,
+        title: plan.title,
+        notes: plan.notes,
+        priority: plan.priority,
+        startDate: linked[0].date_str,
+        endDate: linked[linked.length - 1].date_str,
+        weekdays: weekdays.length > 0 ? weekdays : [0, 1, 2, 3, 4, 5, 6],
+        totalCount: linked.length,
+        completedCount,
+        upcomingEditableCount,
+        isLegacyGroup: false,
+      });
+    }
+
+    // Group pre-migration unlinked repeated tasks across 2+ upcoming editable days
+    const legacyGroups = new Map<string, Pick<Task, 'id' | 'date_str' | 'title' | 'priority' | 'notes' | 'completed'>[]>();
+    for (const task of unlinkedUpcoming) {
+      if (archivedYears.has(Number(task.date_str.slice(0, 4)))) continue;
+      const key = `${task.title.trim()}||${task.priority}`;
+      const arr = legacyGroups.get(key) ?? [];
+      arr.push(task);
+      legacyGroups.set(key, arr);
+    }
+
+    for (const [key, items] of legacyGroups.entries()) {
+      const distinctDates = [...new Set(items.map((i) => i.date_str))].sort();
+      if (distinctDates.length < 2) continue;
+      const completedCount = items.filter((i) => i.completed === 1).length;
+      summaries.push({
+        id: `legacy:${key}`,
+        title: items[0].title,
+        notes: items[0].notes,
+        priority: items[0].priority,
+        startDate: distinctDates[0],
+        endDate: distinctDates[distinctDates.length - 1],
+        weekdays: [...new Set(distinctDates.map((d) => parseDateKey(d).getDay()))].sort((a, b) => a - b),
+        totalCount: items.length,
+        completedCount,
+        upcomingEditableCount: items.length,
+        isLegacyGroup: true,
+        legacyDateStrings: distinctDates,
+      });
+    }
+
+    return summaries;
+  }
+
+  /**
+   * Removes upcoming editable tasks (from `fromDateStr` onward in unarchived years) for a plan.
+   * Past completed/elapsed tasks stay safely frozen in history.
+   */
+  async removePlanUpcoming(planId: string, fromDateStr: string = getTodayKey()): Promise<number> {
+    const todayKey = getTodayKey();
+    const effectiveFrom = fromDateStr < todayKey ? todayKey : fromDateStr;
+    let deletedCount = 0;
 
     await this.db.withTransactionAsync(async () => {
-      for (const dateStr of dates) {
-        const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-        const now = new Date().toISOString();
-        await this.db.runAsync(
-          `INSERT INTO tasks (id, date_str, title, completed, completed_at, priority, notes, created_at, updated_at)
-           VALUES (?, ?, ?, 0, NULL, ?, ?, ?, ?)`,
-          [id, dateStr, title, priority, notes, now, now]
-        );
-        count++;
+      const result = await this.db.runAsync(
+        `DELETE FROM tasks
+         WHERE plan_id = ?
+           AND date_str >= ?
+           AND NOT EXISTS (
+             SELECT 1 FROM year_archives WHERE year = CAST(substr(date_str, 1, 4) AS INTEGER)
+           )`,
+        [planId, effectiveFrom]
+      );
+      deletedCount = result.changes;
+
+      const remaining = await this.db.getFirstAsync<{ cnt: number }>(
+        `SELECT COUNT(*) as cnt FROM tasks WHERE plan_id = ?`,
+        [planId]
+      );
+      if ((remaining?.cnt ?? 0) === 0) {
+        await this.db.runAsync(`DELETE FROM task_plans WHERE id = ?`, [planId]);
       }
     });
 
-    return count;
+    return deletedCount;
+  }
+
+  /**
+   * Removes upcoming editable occurrences of a pre-migration repeated task group.
+   */
+  async removeLegacyRepeatedTasks(title: string, priority: TaskPriority): Promise<number> {
+    const todayKey = getTodayKey();
+    const result = await this.db.runAsync(
+      `DELETE FROM tasks
+       WHERE plan_id IS NULL
+         AND title = ?
+         AND priority = ?
+         AND date_str >= ?
+         AND NOT EXISTS (
+           SELECT 1 FROM year_archives WHERE year = CAST(substr(date_str, 1, 4) AS INTEGER)
+         )`,
+      [title, priority, todayKey]
+    );
+    return result.changes;
   }
 }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -10,7 +10,8 @@ import {
   ActivityIndicator,
   Alert,
   AccessibilityInfo,
-  Button,
+  LayoutAnimation,
+  UIManager,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
@@ -19,9 +20,18 @@ import { DayProgress, Task, TaskPriority } from '@/types';
 import { useTheme } from '@/context/ThemeContext';
 import { TasksRepository } from '@/database/tasksRepository';
 import { TaskItem } from './TaskItem';
-import { TaskEditorModal } from './TaskEditorModal';
+import { TaskEditorModal, TaskRepeatOption } from './TaskEditorModal';
 import { RainbowCelebration } from './RainbowCelebration';
-import { formatFullDate } from '@/utils/dateUtils';
+import {
+  addDaysToDateKey,
+  formatFullDate,
+  getDateRangeWithWeekdays,
+  getTodayKey,
+} from '@/utils/dateUtils';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 interface DayDetailModalProps {
   day: DayProgress | null;
@@ -29,6 +39,8 @@ interface DayDetailModalProps {
   onClose: () => void;
   onDayUpdated: () => void;
   onOpenToday: () => void;
+  archiveYears?: number[];
+  currentStreak?: number;
 }
 
 export const DayDetailModal: React.FC<DayDetailModalProps> = ({
@@ -37,10 +49,12 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   onClose,
   onDayUpdated,
   onOpenToday,
+  archiveYears = [],
+  currentStreak = 0,
 }) => {
   const { colors, mode } = useTheme();
   const db = useSQLiteContext();
-  const repo = new TasksRepository(db);
+  const repo = useMemo(() => new TasksRepository(db), [db]);
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
@@ -77,7 +91,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [day?.date_str]);
+  }, [day?.date_str, repo]);
 
   useEffect(() => {
     if (visible && day) {
@@ -99,13 +113,14 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
     try {
       const newCompleted = await repo.setTaskCompleted(id, tasks.find((task) => task.id === id)?.completed !== 1);
       const updated = await repo.getTasksByDate(day.date_str);
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setTasks(updated);
       onDayUpdated();
 
       // Check if this action made the day 100% complete
       const newCompletedCount = updated.filter((t) => t.completed === 1).length;
       if (newCompletedCount === updated.length && updated.length > 0 && newCompleted === 1) {
-        if (!await AccessibilityInfo.isReduceMotionEnabled()) setShowCelebration(true);
+        if (!(await AccessibilityInfo.isReduceMotionEnabled())) setShowCelebration(true);
       }
     } catch {
       Alert.alert('Could not update task', 'The day may be read-only.');
@@ -138,14 +153,12 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
     }
   };
 
-  // Delete task
-  const handleDeleteTask = async (id: string) => {
-    if (day.isFrozen) return;
-    const task = tasks.find((entry) => entry.id === id);
-    if (!task) return;
+  // Delete single task
+  const deleteSingleTask = async (task: Task) => {
     try {
-      await repo.deleteTask(id);
-      setTasks((prev) => prev.filter((t) => t.id !== id));
+      await repo.deleteTask(task.id);
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setTasks((prev) => prev.filter((t) => t.id !== task.id));
       setDeletedTask(task);
       onDayUpdated();
     } catch {
@@ -153,10 +166,52 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
     }
   };
 
+  // Delete task (with scope prompt if linked to a multi-day plan)
+  const handleDeleteTask = async (id: string) => {
+    if (day.isFrozen) return;
+    const task = tasks.find((entry) => entry.id === id);
+    if (!task) return;
+
+    if (task.plan_id) {
+      const planId = task.plan_id;
+      Alert.alert(
+        'Planned Task',
+        `"${task.title}" belongs to a multi-day plan. Which occurrences would you like to remove?`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'This Day Only',
+            onPress: () => void deleteSingleTask(task),
+          },
+          {
+            text: 'This & Upcoming Days',
+            style: 'destructive',
+            onPress: () => {
+              void (async () => {
+                try {
+                  await repo.removePlanUpcoming(planId, day.date_str);
+                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                  await loadTasks();
+                  onDayUpdated();
+                } catch {
+                  Alert.alert('Could not remove plan', 'Try again.');
+                }
+              })();
+            },
+          },
+        ]
+      );
+      return;
+    }
+
+    await deleteSingleTask(task);
+  };
+
   const undoDelete = async (task: Task) => {
     setDeletedTask(null);
     try {
       await repo.restoreTask(task);
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       await loadTasks();
       onDayUpdated();
     } catch {
@@ -169,6 +224,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
     title: string;
     notes?: string;
     priority: TaskPriority;
+    repeat?: TaskRepeatOption;
   }) => {
     try {
       if (editingTask) {
@@ -176,6 +232,20 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
           title: data.title,
           notes: data.notes,
           priority: data.priority,
+        });
+      } else if (data.repeat && data.repeat !== 'single') {
+        const weekdays = data.repeat === 'weekdays' ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6];
+        const today = getTodayKey();
+        const endDate = addDaysToDateKey(day.date_str, 6);
+        const targetDates = getDateRangeWithWeekdays(day.date_str, endDate, weekdays).filter(
+          (date) => date >= today && !archiveYears.includes(Number(date.slice(0, 4)))
+        );
+        await repo.createPlanWithTasks({
+          date_strings: targetDates,
+          title: data.title,
+          notes: data.notes,
+          priority: data.priority,
+          weekdays,
         });
       } else {
         await repo.createTask({
@@ -187,6 +257,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
       }
       setShowEditor(false);
       setEditingTask(null);
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       await loadTasks();
       onDayUpdated();
     } catch (err) {
@@ -450,18 +521,37 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                 <Text style={[styles.frozenBannerText, { color: colors.textSecondary }]}>
                   This day is read-only because it has ended or its year is archived.
                 </Text>
-                {!day.isToday && <Button title="Open Today" onPress={onOpenToday} />}
+                {!day.isToday && (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={onOpenToday}
+                    style={styles.openTodayPill}
+                  >
+                    <Text style={styles.openTodayPillText}>Open Today</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             )}
 
-            {/* Tasks section title */}
-            {deletedTask?.date_str === day.date_str && !day.isFrozen && (
-              <Button title="Undo task deletion" onPress={() => void undoDelete(deletedTask)} />
-            )}
+            {/* Tasks section title + motivating counter */}
             <View style={styles.tasksHeaderRow}>
               <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
                 TASKS ({completedCount}/{totalCount})
               </Text>
+              {totalCount > 0 && !day.isFrozen && (
+                <Text
+                  style={[
+                    styles.momentumCue,
+                    { color: isPerfect ? '#2ECC71' : '#FF8A3D' },
+                  ]}
+                >
+                  {isPerfect
+                    ? 'Day complete!'
+                    : totalCount - completedCount === 1
+                    ? '1 task left!'
+                    : `${totalCount - completedCount} to go`}
+                </Text>
+              )}
             </View>
 
             {/* Tasks list - maximized height to fit 5+ tasks easily */}
@@ -560,6 +650,25 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                 ))}
               </ScrollView>
             )}
+
+            {/* Floating Undo Deletion Snackbar */}
+            {deletedTask?.date_str === day.date_str && !day.isFrozen && (
+              <View style={[styles.undoToast, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
+                <View style={styles.undoLeft}>
+                  <MaterialCommunityIcons name="delete-restore" size={17} color={colors.textSecondary} />
+                  <Text style={[styles.undoText, { color: colors.text }]} numberOfLines={1}>
+                    {`Removed "${deletedTask.title}"`}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => void undoDelete(deletedTask)}
+                  style={styles.undoActionBtn}
+                >
+                  <Text style={styles.undoActionText}>UNDO</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
         </View>
       </Modal>
@@ -582,6 +691,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
         title="Day Complete!"
         subtitle={`Fantastic job! You completed all ${totalCount} tasks planned for this day.`}
         dateStr={day.date_str}
+        streak={day.isToday ? Math.max(1, currentStreak) : currentStreak}
         onClose={() => setShowCelebration(false)}
       />
     </>
@@ -756,13 +866,31 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 11,
   },
+  openTodayPill: {
+    backgroundColor: '#0A84FF',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  openTodayPillText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
   tasksHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 8,
   },
   sectionTitle: {
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 0.8,
+  },
+  momentumCue: {
+    fontSize: 11,
+    fontWeight: '700',
   },
   loadingContainer: {
     flex: 1,
@@ -825,6 +953,48 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   tasksScrollContent: {
-    paddingBottom: 28,
+    paddingBottom: 60,
+  },
+  undoToast: {
+    position: 'absolute',
+    bottom: Platform.OS === 'ios' ? 28 : 14,
+    left: 18,
+    right: 18,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  undoLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  undoText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  undoActionBtn: {
+    backgroundColor: 'rgba(10, 132, 255, 0.16)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  undoActionText: {
+    color: '#0A84FF',
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
 });

@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   Text,
   AppState,
+  Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -13,18 +14,21 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '@/context/ThemeContext';
 import { TasksRepository } from '@/database/tasksRepository';
 import { DayProgress, YearStats, TaskPriority } from '@/types';
-import {
-  generateYearDays,
-  calculateYearStats,
-  getTodayKey,
-} from '@/utils/dateUtils';
 import { YearHeader } from '@/components/YearHeader';
 import { YearGrid } from '@/components/YearGrid';
 import { DayDetailModal } from '@/components/DayDetailModal';
 import { StretchTaskModal } from '@/components/StretchTaskModal';
+import { TaskEditorModal, TaskRepeatOption } from '@/components/TaskEditorModal';
 import { syncTodayWidget } from '@/widgets/widgetManager';
 import { DayfuleMenu } from '@/components/DayfuleMenu';
 import { listenForDailyReview, reconcileReminder, reminderSupported } from '@/utils/dailyReminder';
+import {
+  addDaysToDateKey,
+  generateYearDays,
+  calculateYearStats,
+  getDateRangeWithWeekdays,
+  getTodayKey,
+} from '@/utils/dateUtils';
 
 export default function IndexScreen() {
   const insets = useSafeAreaInsets();
@@ -46,11 +50,14 @@ export default function IndexScreen() {
   const [pendingDate, setPendingDate] = useState<string | null>(null);
   const [archived, setArchived] = useState(false);
   const [archiveYears, setArchiveYears] = useState<number[]>([]);
+  const [reminderEnabled, setReminderEnabled] = useState(false);
 
   // Selected day for modal
   const [selectedDay, setSelectedDay] = useState<DayProgress | null>(null);
   const [isDayModalVisible, setIsDayModalVisible] = useState<boolean>(false);
   const [isStretchModalVisible, setIsStretchModalVisible] = useState<boolean>(false);
+  const [plannerInitialTab, setPlannerInitialTab] = useState<'create' | 'manage'>('create');
+  const [quickAddTodayVisible, setQuickAddTodayVisible] = useState<boolean>(false);
 
   // Sync Today's tasks to the home screen widget
   const refreshTodayWidget = useCallback(async () => {
@@ -72,17 +79,19 @@ export default function IndexScreen() {
   const loadYearData = useCallback(async () => {
     setLoading(true);
     try {
-      const [aggs, breaks, exams, archives] = await Promise.all([
+      const [aggs, breaks, exams, archives, reminderSetting] = await Promise.all([
         repo.getYearAggregations(selectedYear),
         repo.getYearBreakDays(selectedYear),
         repo.getYearExamDays(selectedYear),
         repo.getArchivedYears(),
+        repo.getSetting('dailyReminder'),
       ]);
       setAggregations(aggs);
       setBreakDays(breaks);
       setExamDays(exams);
       setArchived(archives.some(({ year }) => year === selectedYear));
       setArchiveYears(archives.map(({ year }) => year));
+      setReminderEnabled(reminderSetting === 'on');
       await refreshTodayWidget();
     } catch (err) {
       console.error('Failed to load year data', err);
@@ -141,6 +150,11 @@ export default function IndexScreen() {
     return calculateYearStats(selectedYear, days);
   }, [selectedYear, days]);
 
+  const todayDay = useMemo(() => {
+    if (selectedYear !== Number(todayKey.slice(0, 4))) return null;
+    return days.find((entry) => entry.date_str === todayKey) ?? null;
+  }, [days, selectedYear, todayKey]);
+
   // Handle Day tap
   const handleDayPress = (day: DayProgress) => {
     setSelectedDay(day);
@@ -191,15 +205,53 @@ export default function IndexScreen() {
     setPendingDate(getTodayKey());
   };
 
-  // Save stretch / batch task across a range of days
+  // Save stretch / multi-day task plan
   const handleSaveStretchTask = async (data: {
     date_strings: string[];
     title: string;
     notes?: string;
     priority: TaskPriority;
+    weekdays: number[];
   }) => {
-    await repo.createTasksForDateRange(data);
+    await repo.createPlanWithTasks(data);
     await loadYearData();
+  };
+
+  // Quick-add task (or 1-week plan) directly for Today
+  const handleQuickAddTodaySave = async (data: {
+    title: string;
+    notes?: string;
+    priority: TaskPriority;
+    repeat?: TaskRepeatOption;
+  }) => {
+    try {
+      const today = getTodayKey();
+      if (data.repeat && data.repeat !== 'single') {
+        const weekdays = data.repeat === 'weekdays' ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6];
+        const endDate = addDaysToDateKey(today, 6);
+        const targetDates = getDateRangeWithWeekdays(today, endDate, weekdays).filter(
+          (date) => date >= today && !archiveYears.includes(Number(date.slice(0, 4)))
+        );
+        await repo.createPlanWithTasks({
+          date_strings: targetDates,
+          title: data.title,
+          notes: data.notes,
+          priority: data.priority,
+          weekdays,
+        });
+      } else {
+        await repo.createTask({
+          date_str: today,
+          title: data.title,
+          notes: data.notes,
+          priority: data.priority,
+        });
+      }
+      setQuickAddTodayVisible(false);
+      await loadYearData();
+    } catch (err) {
+      Alert.alert('Could not save task', err instanceof Error ? err.message : 'Try again.');
+    }
   };
 
   return (
@@ -215,8 +267,25 @@ export default function IndexScreen() {
         onToggleViewMode={() =>
           setViewMode((m) => (m === 'months' ? 'dense' : 'months'))
         }
+        archived={archived}
+        reminderEnabled={reminderEnabled}
+        todayDay={todayDay}
+        onPressToday={handleJumpToToday}
+        onQuickAddToday={() => setQuickAddTodayVisible(true)}
       />
-      {menuOpen && <DayfuleMenu repo={repo} year={selectedYear} archived={archived} close={() => setMenuOpen(false)} onChange={() => void loadYearData()} />}
+      {menuOpen && (
+        <DayfuleMenu
+          repo={repo}
+          year={selectedYear}
+          archived={archived}
+          close={() => setMenuOpen(false)}
+          onChange={() => void loadYearData()}
+          onOpenNewPlan={() => {
+            setPlannerInitialTab('create');
+            setIsStretchModalVisible(true);
+          }}
+        />
+      )}
 
       {/* Grid or Loader */}
       {loading ? (
@@ -231,27 +300,28 @@ export default function IndexScreen() {
         />
       )}
 
-      {/* Floating Action Buttons: Stretch & Today */}
+      {/* Floating Action Buttons: Plan & Today */}
       <View style={styles.floatingActionsRow}>
         <TouchableOpacity
           style={[styles.floatingStretchBtn, { backgroundColor: '#FF6D00' }]}
           activeOpacity={0.85}
-          onPress={() => setIsStretchModalVisible(true)}
+          onPress={() => {
+            setPlannerInitialTab('create');
+            setIsStretchModalVisible(true);
+          }}
         >
           <MaterialCommunityIcons name="calendar-range" size={17} color="#FFFFFF" />
-          <Text style={styles.floatingBtnText}>Stretch</Text>
+          <Text style={styles.floatingBtnText}>Plan</Text>
         </TouchableOpacity>
 
-        {(
-          <TouchableOpacity
-            style={[styles.floatingTodayBtn, { backgroundColor: '#0A84FF' }]}
-            activeOpacity={0.85}
-            onPress={handleJumpToToday}
-          >
-            <MaterialCommunityIcons name="target" size={17} color="#FFFFFF" />
-            <Text style={styles.floatingBtnText}>Today</Text>
-          </TouchableOpacity>
-        )}
+        <TouchableOpacity
+          style={[styles.floatingTodayBtn, { backgroundColor: '#0A84FF' }]}
+          activeOpacity={0.85}
+          onPress={handleJumpToToday}
+        >
+          <MaterialCommunityIcons name="target" size={17} color="#FFFFFF" />
+          <Text style={styles.floatingBtnText}>Today</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Day Dropdown / Sheet Modal */}
@@ -264,13 +334,26 @@ export default function IndexScreen() {
         }}
         onDayUpdated={handleDayUpdated}
         onOpenToday={handleJumpToToday}
+        archiveYears={archiveYears}
+        currentStreak={stats.currentStreak}
       />
 
-      {/* Stretch / Multi-Day Task Modal */}
+      {/* Quick-Add Today Modal */}
+      <TaskEditorModal
+        visible={quickAddTodayVisible}
+        dateStr={todayKey}
+        onSave={(data) => void handleQuickAddTodaySave(data)}
+        onClose={() => setQuickAddTodayVisible(false)}
+      />
+
+      {/* Multi-Day Plan / Manager Modal */}
       <StretchTaskModal
+        repo={repo}
         archiveYears={archiveYears}
         visible={isStretchModalVisible}
+        initialTab={plannerInitialTab}
         onSave={handleSaveStretchTask}
+        onPlansChanged={() => void loadYearData()}
         onClose={() => setIsStretchModalVisible(false)}
       />
     </View>

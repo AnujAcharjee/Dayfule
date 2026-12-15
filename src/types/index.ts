@@ -8,8 +8,35 @@ export interface Task {
   completed_at?: string | null;
   priority: TaskPriority;
   notes?: string | null;
+  plan_id?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface TaskPlan {
+  id: string;
+  title: string;
+  notes?: string | null;
+  priority: TaskPriority;
+  start_date: string;
+  end_date: string;
+  weekdays_mask: string; // Comma-separated day indices 0 (Sun) - 6 (Sat)
+  created_at: string;
+}
+
+export interface PlanSummary {
+  id: string;
+  title: string;
+  notes?: string | null;
+  priority: TaskPriority;
+  startDate: string;
+  endDate: string;
+  weekdays: number[];
+  totalCount: number;
+  completedCount: number;
+  upcomingEditableCount: number;
+  isLegacyGroup?: boolean;
+  legacyDateStrings?: string[];
 }
 
 export interface DayProgress {

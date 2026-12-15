@@ -19,6 +19,7 @@ interface RainbowCelebrationProps {
   title?: string;
   subtitle?: string;
   dateStr?: string;
+  streak?: number;
   onClose: () => void;
 }
 
@@ -42,6 +43,7 @@ export const RainbowCelebration: React.FC<RainbowCelebrationProps> = ({
   title = 'Day Complete!',
   subtitle = 'You finished all your planned tasks for today. Keep up the legendary momentum!',
   dateStr,
+  streak,
   onClose,
 }) => {
   const { colors } = useTheme();
@@ -205,12 +207,19 @@ export const RainbowCelebration: React.FC<RainbowCelebrationProps> = ({
                 {subtitle}
               </Text>
 
-              {/* Progress 100% Badge */}
+              {/* Progress 100% + Streak Badges */}
               <View style={styles.badgeRow}>
                 <View style={[styles.pctBadge, { backgroundColor: '#2ECC71' }]}>
                   <MaterialCommunityIcons name="check-all" size={16} color="#FFFFFF" />
                   <Text style={styles.pctText}>100% COMPLETE</Text>
                 </View>
+
+                {typeof streak === 'number' && streak > 0 && (
+                  <View style={[styles.pctBadge, { backgroundColor: '#FF5E3A' }]}>
+                    <MaterialCommunityIcons name="fire" size={16} color="#FFFFFF" />
+                    <Text style={styles.pctText}>{streak}D STREAK</Text>
+                  </View>
+                )}
               </View>
 
               {/* Close Button */}
@@ -295,6 +304,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
     marginBottom: 24,
   },
   pctBadge: {

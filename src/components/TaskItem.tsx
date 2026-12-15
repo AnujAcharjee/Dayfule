@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import React, { useRef } from 'react';
+import { Animated, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Task } from '@/types';
 import { useTheme } from '@/context/ThemeContext';
@@ -22,14 +22,7 @@ export const TaskItem: React.FC<TaskItemProps> = React.memo(({
 }) => {
   const { colors, mode } = useTheme();
   const isCompleted = task.completed === 1;
-
-  const handleToggle = () => {
-    if (isFrozen) return;
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch (e) {}
-    onToggle(task.id);
-  };
+  const checkScale = useRef(new Animated.Value(1)).current;
 
   const getPriorityColor = () => {
     switch (task.priority) {
@@ -42,6 +35,28 @@ export const TaskItem: React.FC<TaskItemProps> = React.memo(({
     }
   };
 
+  const priorityColor = getPriorityColor();
+  const accentColor = isCompleted ? '#2ECC71' : priorityColor;
+
+  const handleToggle = () => {
+    if (isFrozen) return;
+    try {
+      void Haptics.impactAsync(
+        isCompleted ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium
+      );
+    } catch {}
+
+    checkScale.setValue(0.82);
+    Animated.spring(checkScale, {
+      toValue: 1,
+      friction: 4,
+      tension: 180,
+      useNativeDriver: true,
+    }).start();
+
+    onToggle(task.id);
+  };
+
   return (
     <View
       style={[
@@ -51,75 +66,92 @@ export const TaskItem: React.FC<TaskItemProps> = React.memo(({
             ? mode === 'dark' ? '#131318' : '#F8FAFC'
             : colors.surface,
           borderColor: isCompleted
-            ? mode === 'dark' ? '#2A2A38' : '#E2E8F0'
+            ? mode === 'dark' ? '#232330' : '#E2E8F0'
             : colors.surfaceBorder,
         },
       ]}
     >
-      {/* Checkbox button */}
+      {/* Left priority / completion accent bar */}
+      <View style={[styles.accentStripe, { backgroundColor: accentColor, opacity: isCompleted ? 0.65 : 1 }]} />
+
+      {/* Main tappable toggle region */}
       <TouchableOpacity
-        activeOpacity={isFrozen ? 1 : 0.7}
+        activeOpacity={isFrozen ? 1 : 0.75}
         onPress={handleToggle}
         disabled={isFrozen}
-        style={[
-          styles.checkbox,
-          {
-            borderColor: isCompleted
-              ? '#2ECC71'
-              : isFrozen
-              ? colors.textMuted
-              : colors.textSecondary,
-            backgroundColor: isCompleted
-              ? '#2ECC71'
-              : 'transparent',
-            opacity: isFrozen && !isCompleted ? 0.6 : 1,
-          },
-        ]}
+        style={styles.toggleRegion}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: isCompleted, disabled: isFrozen }}
+        accessibilityLabel={`${task.title}${isCompleted ? ', completed' : ''}`}
       >
-        {isCompleted && (
-          <MaterialCommunityIcons name="check" size={16} color="#FFFFFF" />
-        )}
-      </TouchableOpacity>
+        <Animated.View
+          style={[
+            styles.checkbox,
+            {
+              transform: [{ scale: checkScale }],
+              borderColor: isCompleted
+                ? '#2ECC71'
+                : isFrozen
+                ? colors.textMuted
+                : priorityColor,
+              backgroundColor: isCompleted ? '#2ECC71' : 'transparent',
+              opacity: isFrozen && !isCompleted ? 0.55 : 1,
+            },
+          ]}
+        >
+          {isCompleted && (
+            <MaterialCommunityIcons name="check-bold" size={14} color="#FFFFFF" />
+          )}
+        </Animated.View>
 
-      {/* Task Content */}
-      <View style={styles.content}>
-        <View style={styles.titleRow}>
-          <Text
-            style={[
-              styles.title,
-              {
-                color: isCompleted ? colors.textMuted : colors.text,
-                textDecorationLine: isCompleted ? 'line-through' : 'none',
-              },
-            ]}
-            numberOfLines={2}
-          >
-            {task.title}
-          </Text>
-
-          {task.priority !== 'normal' && (
-            <View
+        <View style={styles.content}>
+          <View style={styles.titleRow}>
+            <Text
               style={[
-                styles.priorityBadge,
-                { backgroundColor: `${getPriorityColor()}20` },
+                styles.title,
+                {
+                  color: isCompleted ? colors.textMuted : colors.text,
+                  textDecorationLine: isCompleted ? 'line-through' : 'none',
+                },
               ]}
+              numberOfLines={2}
             >
-              <Text style={[styles.priorityText, { color: getPriorityColor() }]}>
-                {task.priority.toUpperCase()}
-              </Text>
-            </View>
+              {task.title}
+            </Text>
+
+            {task.priority !== 'normal' && (
+              <View
+                style={[
+                  styles.metaBadge,
+                  { backgroundColor: `${priorityColor}20` },
+                ]}
+              >
+                <Text style={[styles.metaBadgeText, { color: priorityColor }]}>
+                  {task.priority.toUpperCase()}
+                </Text>
+              </View>
+            )}
+
+            {task.plan_id && (
+              <View style={[styles.metaBadge, { backgroundColor: 'rgba(255, 109, 0, 0.14)' }]}>
+                <Text style={[styles.metaBadgeText, { color: '#FF8A3D' }]}>PLAN</Text>
+              </View>
+            )}
+          </View>
+
+          {task.notes && task.notes.trim().length > 0 && (
+            <Text
+              style={[
+                styles.notes,
+                { color: isCompleted ? colors.textMuted : colors.textSecondary },
+              ]}
+              numberOfLines={2}
+            >
+              {task.notes}
+            </Text>
           )}
         </View>
-
-        {task.notes && task.notes.trim().length > 0 && (
-          <Text
-            style={[styles.notes, { color: colors.textSecondary }]}
-            numberOfLines={2}
-          >
-            {task.notes}
-          </Text>
-        )}
-      </View>
+      </TouchableOpacity>
 
       {/* Action buttons (Edit & Delete) - only visible if not frozen */}
       {!isFrozen ? (
@@ -127,22 +159,24 @@ export const TaskItem: React.FC<TaskItemProps> = React.memo(({
           <TouchableOpacity
             style={styles.iconButton}
             onPress={() => onEdit(task)}
-            hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+            hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+            accessibilityLabel={`Edit ${task.title}`}
           >
             <MaterialCommunityIcons
               name="pencil-outline"
-              size={18}
+              size={17}
               color={colors.textSecondary}
             />
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.iconButton}
             onPress={() => onDelete(task.id)}
-            hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+            hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+            accessibilityLabel={`Delete ${task.title}`}
           >
             <MaterialCommunityIcons
               name="trash-can-outline"
-              size={18}
+              size={17}
               color="#FF453A"
             />
           </TouchableOpacity>
@@ -151,7 +185,7 @@ export const TaskItem: React.FC<TaskItemProps> = React.memo(({
         <View style={styles.actions}>
           <MaterialCommunityIcons
             name="lock-outline"
-            size={16}
+            size={15}
             color={colors.textMuted}
           />
         </View>
@@ -166,12 +200,24 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 13,
+    paddingRight: 10,
+    paddingLeft: 0,
     paddingVertical: 10,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     marginBottom: 8,
-    gap: 10,
+    overflow: 'hidden',
+  },
+  accentStripe: {
+    width: 3.5,
+    alignSelf: 'stretch',
+    marginRight: 10,
+  },
+  toggleRegion: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
   },
   checkbox: {
     width: 24,
@@ -188,22 +234,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: 5,
   },
   title: {
     fontSize: 15,
     fontWeight: '600',
     letterSpacing: -0.2,
   },
-  priorityBadge: {
+  metaBadge: {
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
-  priorityText: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+  metaBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
   notes: {
     fontSize: 13,
@@ -213,7 +259,8 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 2,
+    marginLeft: 4,
   },
   iconButton: {
     padding: 6,
