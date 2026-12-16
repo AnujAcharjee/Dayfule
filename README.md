@@ -1,4 +1,4 @@
-# Dayfule 🎯
+# Dayfule
 
 A minimalist, 100% offline productivity and wake-up alarm mobile application built with **React Native (Expo SDK 58)** and **Expo Router** to plan daily todos, verify morning wake-ups, and track your entire year's progress in one unified view.
 
@@ -8,11 +8,11 @@ A minimalist, 100% offline productivity and wake-up alarm mobile application bui
 
 The Next.js App Router site lives in [web/](web/README.md). Run it separately from Expo.
 
-## ✨ Features
+## Features
 
 - **All-Months Year View**:
   - View all 12 months (365 / 366 days) together in one scrollable view.
-  - Live year metrics: Weighted Task Success (%), Current day streak 🔥, Total tasks completed, and Perfect days.
+  - Live year metrics: Weighted Task Success (%), Current day streak, Total tasks completed, and Perfect days.
 - **Day Loaders, Break Days & Exam Days**:
   - Each day renders as a micro circular SVG progress ring that fills with rainbow gradients as tasks are completed.
   - **Break Days**: Pink ring and icon; protects your streak and keeps rest days task- and alarm-free.
@@ -42,7 +42,7 @@ The Next.js App Router site lives in [web/](web/README.md). Run it separately fr
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### 1. Prerequisites
 - Node.js 18+ (tested on Node.js v22)
@@ -66,7 +66,7 @@ npx expo-doctor
 
 ---
 
-## 📦 Building for Android with EAS
+## Building for Android with EAS
 
 The project includes an `eas.json` configured for EAS Build:
 
@@ -87,7 +87,7 @@ eas build --platform android --profile production
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 - **Framework**: [Expo SDK 58](https://expo.dev) (React Native 0.88, React 19)
 - **Routing**: [Expo Router v58](https://docs.expo.dev/router/introduction/)
 - **Database**: [expo-sqlite](https://docs.expo.dev/versions/latest/sdk/sqlite/)
@@ -98,14 +98,12 @@ eas build --platform android --profile production
 
 ---
 
-## 👤 Author
+## Web
 
-**Anuj Acharjee**
-- Email: [anujacharjee37@gmail.com](mailto:anujacharjee37@gmail.com)
-- GitHub: [@AnujAcharjee](https://github.com/AnujAcharjee)
+- Website: https://dayfule.vercel.app/
 
 ---
 
-## 📄 License
+## License
 
 Dayfule is free for personal use. All builder, redistribution, and commercial rights are reserved © 2026 Anuj Acharjee — see [LICENSE](LICENSE) for full terms.
