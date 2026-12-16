@@ -8,6 +8,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Platform,
+  AppState,
   useWindowDimensions,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -16,11 +17,16 @@ import { TasksRepository, formatTimeHmLabel } from '@/database/tasksRepository';
 import { useTheme } from '@/context/ThemeContext';
 import { addDaysToDateKey, formatDateShort, getTodayKey } from '@/utils/dateUtils';
 import {
+  areAlarmNotificationsEnabled,
   canScheduleExactAlarms,
+  canUseFullScreenAlarms,
   cancelSystemAlarm,
   computeAlarmTriggerMillis,
   isNativeWakeAlarmAvailable,
+  openAlarmNotificationSettings,
   openExactAlarmSettings,
+  openFullScreenAlarmSettings,
+  prepareWakeAlarmPermissions,
   reconcileSystemAlarms,
 } from '@/utils/wakeAlarmManager';
 
@@ -65,6 +71,8 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [exactAllowed, setExactAllowed] = useState(true);
+  const [notifAllowed, setNotifAllowed] = useState(true);
+  const [fullScreenAllowed, setFullScreenAllowed] = useState(true);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [message, setMessage] = useState<{ text: string; isError?: boolean } | null>(null);
 
@@ -75,12 +83,16 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [rows, exact] = await Promise.all([
+      const [rows, exact, notif, fullScreen] = await Promise.all([
         repo.getWakeAlarms(getTodayKey()),
         canScheduleExactAlarms(),
+        areAlarmNotificationsEnabled(),
+        canUseFullScreenAlarms(),
       ]);
       setAlarms(rows);
       setExactAllowed(exact);
+      setNotifAllowed(notif);
+      setFullScreenAllowed(fullScreen);
     } finally {
       setLoading(false);
     }
@@ -94,7 +106,11 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
     const todayTarget = new Date();
     todayTarget.setHours(6, 30, 0, 0);
     setSelectedDayOffset(todayTarget.getTime() > now.getTime() ? 0 : 1);
-    loadData();
+    void prepareWakeAlarmPermissions().then(() => loadData());
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void loadData();
+    });
+    return () => sub.remove();
   }, [visible, loadData]);
 
   const upcomingDayChoices = useMemo(() => {
@@ -288,6 +304,44 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
+            {Platform.OS === 'android' && isNative && !notifAllowed && (
+              <TouchableOpacity
+                onPress={() => openAlarmNotificationSettings()}
+                style={[
+                  styles.noticeBox,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.cardBorder,
+                  },
+                ]}
+              >
+                <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.textSecondary} />
+                <Text style={[styles.noticeText, { color: colors.text }]}>
+                  Enable notifications so you can tap Turn Off when the alarm rings.
+                </Text>
+                <Text style={[styles.noticeAction, { color: colors.text }]}>Enable</Text>
+              </TouchableOpacity>
+            )}
+
+            {Platform.OS === 'android' && isNative && !fullScreenAllowed && (
+              <TouchableOpacity
+                onPress={() => openFullScreenAlarmSettings()}
+                style={[
+                  styles.noticeBox,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.cardBorder,
+                  },
+                ]}
+              >
+                <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.textSecondary} />
+                <Text style={[styles.noticeText, { color: colors.text }]}>
+                  Allow full-screen alarm popups on your lock screen in Android Settings.
+                </Text>
+                <Text style={[styles.noticeAction, { color: colors.text }]}>Allow</Text>
+              </TouchableOpacity>
+            )}
+
             {Platform.OS === 'android' && isNative && !exactAllowed && (
               <TouchableOpacity
                 onPress={() => openExactAlarmSettings()}

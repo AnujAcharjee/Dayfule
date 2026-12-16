@@ -4,6 +4,10 @@ A minimalist, 100% offline productivity and wake-up alarm mobile application bui
 
 ---
 
+## Web landing page
+
+The Next.js App Router site lives in [web/](web/README.md). Run it separately from Expo.
+
 ## ✨ Features
 
 - **All-Months Year View**:

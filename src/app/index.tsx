@@ -30,7 +30,9 @@ import { listenForDailyReview, reconcileReminder, reminderSupported } from '@/ut
 import {
   computeAlarmTriggerMillis,
   consumePendingNativeStop,
+  getActiveNativeRingingAlarm,
   isNativeWakeAlarmAvailable,
+  listenForNativeAlarmEvents,
   listenForWakeAlarmNotifications,
   reconcileSystemAlarms,
   startAlarmSoundAndVibration,
@@ -155,13 +157,26 @@ export default function IndexScreen() {
           });
         }
       } else {
-        const activeChallenge = await repo.getPendingChallengeAlarm();
-        if (activeChallenge) {
-          setWakeChallenge((prev) =>
-            prev.visible && prev.alarm?.id === activeChallenge.id
-              ? prev
-              : { visible: true, stage: 'challenge', alarm: activeChallenge }
-          );
+        const activeRing = await getActiveNativeRingingAlarm();
+        if (activeRing) {
+          const alarm = (await repo.getWakeAlarmById(activeRing.alarmId)) ?? {
+            id: activeRing.alarmId,
+            date_str: getTodayKey(),
+            time_hm: `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`,
+            status: 'ringing',
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          };
+          setWakeChallenge({ visible: true, stage: 'ringing', alarm });
+        } else {
+          const activeChallenge = await repo.getPendingChallengeAlarm();
+          if (activeChallenge) {
+            setWakeChallenge((prev) =>
+              prev.visible && prev.alarm?.id === activeChallenge.id
+                ? prev
+                : { visible: true, stage: 'challenge', alarm: activeChallenge }
+            );
+          }
         }
       }
 
@@ -195,10 +210,33 @@ export default function IndexScreen() {
           }
         })
       : undefined;
+    const stopNativeEvents = listenForNativeAlarmEvents(
+      async (alarmId) => {
+        const alarm = await repo.getWakeAlarmById(alarmId);
+        if (alarm) {
+          setWakeChallenge({ visible: true, stage: 'ringing', alarm });
+        }
+      },
+      async (alarmId, stoppedAtMillis) => {
+        await consumePendingNativeStop();
+        const started = await repo.startAlarmChallenge(
+          alarmId,
+          new Date(stoppedAtMillis).toISOString()
+        );
+        if (started) {
+          setWakeChallenge({
+            visible: true,
+            stage: started.status === 'missed' ? 'expired' : 'challenge',
+            alarm: started,
+          });
+        }
+      }
+    );
     return () => {
       foreground.remove();
       stop?.();
       stopWakeListener?.();
+      stopNativeEvents();
     };
   }, [repo, refreshTodayWidget, syncWakeAlarmsAndChallenges, openAlarmRinging]);
 
@@ -527,6 +565,7 @@ export default function IndexScreen() {
         errorText={wakeChallenge.error}
         onTurnOffRinging={async () => {
           await stopAlarmSoundAndVibration();
+          await consumePendingNativeStop();
           const current = wakeChallenge.alarm;
           if (!current) return;
           const started = await repo.startAlarmChallenge(current.id);
@@ -536,6 +575,8 @@ export default function IndexScreen() {
               stage: started.status === 'missed' ? 'expired' : 'challenge',
               alarm: started,
             });
+          } else {
+            setWakeChallenge({ visible: false, stage: 'ringing', alarm: null });
           }
         }}
         onSubmitAnswer={async (answer) => {

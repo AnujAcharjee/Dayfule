@@ -9,12 +9,21 @@ import { formatTimeHmLabel } from '@/database/tasksRepository';
 interface WakeAlarmNativeModule {
   isNativeSupported(): boolean;
   canScheduleExactAlarms(): Promise<boolean>;
+  areNotificationsEnabled(): Promise<boolean>;
+  canUseFullScreenIntent(): Promise<boolean>;
   openExactAlarmSettings(): Promise<boolean>;
+  openFullScreenIntentSettings(): Promise<boolean>;
+  openNotificationSettings(): Promise<boolean>;
   scheduleAlarm(alarmId: string, triggerAtMillis: number, label: string): Promise<boolean>;
   cancelAlarm(alarmId: string): Promise<boolean>;
   startInAppRing(alarmId: string, label: string): Promise<boolean>;
   stopRinging(): Promise<boolean>;
+  getActiveRingingAlarm(): Promise<{ alarmId: string; label: string } | null>;
   consumePendingAlarmAction(): Promise<{ alarmId: string; stoppedAtMillis: number } | null>;
+  addListener?: (
+    eventName: string,
+    listener: (payload: Record<string, unknown>) => void
+  ) => { remove(): void };
 }
 
 const WAKE_FALLBACK_CHANNEL_ID = 'dayfule-wake-alarm';
@@ -46,6 +55,45 @@ export async function openExactAlarmSettings(): Promise<boolean> {
   if (!isNativeWakeAlarmAvailable() || !nativeModule) return false;
   try {
     return await nativeModule.openExactAlarmSettings();
+  } catch {
+    return false;
+  }
+}
+
+export async function areAlarmNotificationsEnabled(): Promise<boolean> {
+  if (isNativeWakeAlarmAvailable() && nativeModule) {
+    try {
+      return await nativeModule.areNotificationsEnabled();
+    } catch {
+      return true;
+    }
+  }
+  const perm = await Notifications.getPermissionsAsync();
+  return perm.granted;
+}
+
+export async function canUseFullScreenAlarms(): Promise<boolean> {
+  if (!isNativeWakeAlarmAvailable() || !nativeModule) return true;
+  try {
+    return await nativeModule.canUseFullScreenIntent();
+  } catch {
+    return true;
+  }
+}
+
+export async function openFullScreenAlarmSettings(): Promise<boolean> {
+  if (!isNativeWakeAlarmAvailable() || !nativeModule) return false;
+  try {
+    return await nativeModule.openFullScreenIntentSettings();
+  } catch {
+    return false;
+  }
+}
+
+export async function openAlarmNotificationSettings(): Promise<boolean> {
+  if (!isNativeWakeAlarmAvailable() || !nativeModule) return false;
+  try {
+    return await nativeModule.openNotificationSettings();
   } catch {
     return false;
   }
@@ -83,6 +131,7 @@ export async function scheduleSingleSystemAlarm(alarm: WakeAlarm): Promise<boole
 
   if (isNativeWakeAlarmAvailable() && nativeModule) {
     try {
+      await prepareWakeAlarmPermissions();
       return await nativeModule.scheduleAlarm(alarm.id, triggerMs, label);
     } catch {
       return false;
@@ -182,6 +231,41 @@ export async function stopAlarmSoundAndVibration(): Promise<void> {
   } catch {
     // Ignore
   }
+}
+
+export async function getActiveNativeRingingAlarm(): Promise<{
+  alarmId: string;
+  label: string;
+} | null> {
+  if (!isNativeWakeAlarmAvailable() || !nativeModule) return null;
+  try {
+    return await nativeModule.getActiveRingingAlarm();
+  } catch {
+    return null;
+  }
+}
+
+export function listenForNativeAlarmEvents(
+  onRinging: (alarmId: string) => void,
+  onStopped: (alarmId: string, stoppedAtMillis: number) => void
+): () => void {
+  if (!isNativeWakeAlarmAvailable() || !nativeModule?.addListener) {
+    return () => {};
+  }
+  const ringSub = nativeModule.addListener('onAlarmRinging', (payload) => {
+    const alarmId = typeof payload?.alarmId === 'string' ? payload.alarmId : '';
+    if (alarmId) onRinging(alarmId);
+  });
+  const stopSub = nativeModule.addListener('onAlarmStopped', (payload) => {
+    const alarmId = typeof payload?.alarmId === 'string' ? payload.alarmId : '';
+    const stoppedAt =
+      typeof payload?.stoppedAtMillis === 'number' ? payload.stoppedAtMillis : Date.now();
+    if (alarmId) onStopped(alarmId, stoppedAt);
+  });
+  return () => {
+    ringSub.remove();
+    stopSub.remove();
+  };
 }
 
 export async function consumePendingNativeStop(): Promise<{

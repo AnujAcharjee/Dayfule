@@ -12,12 +12,15 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.app.NotificationCompat
+import java.util.concurrent.CopyOnWriteArraySet
 
 class WakeAlarmService : Service() {
   companion object {
@@ -26,14 +29,38 @@ class WakeAlarmService : Service() {
     const val EXTRA_ALARM_ID = "alarm_id"
     const val EXTRA_ALARM_LABEL = "alarm_label"
     const val EXTRA_OPEN_APP_ON_STOP = "open_app_on_stop"
+    const val EXTRA_DIRECT_STOP_ALARM_ID = "dayfule_direct_stop_alarm_id"
     private const val CHANNEL_ID = "dayfule_wake_alarm_channel"
     private const val NOTIFICATION_ID = 49017
+    private const val MAX_RING_DURATION_MS = 5 * 60 * 1000L
+
+    @Volatile
+    var isRinging: Boolean = false
+      private set
+
+    @Volatile
+    var activeAlarmId: String? = null
+      private set
+
+    @Volatile
+    var activeAlarmLabel: String? = null
+      private set
+
+    val ringingObservers = CopyOnWriteArraySet<(String, String) -> Unit>()
+    val stoppedObservers = CopyOnWriteArraySet<(String, Long) -> Unit>()
   }
 
   private var mediaPlayer: MediaPlayer? = null
   private var vibrator: Vibrator? = null
   private var wakeLock: PowerManager.WakeLock? = null
   private var currentAlarmId: String? = null
+  private val autoStopHandler = Handler(Looper.getMainLooper())
+  private val autoStopRunnable = Runnable {
+    val alarmId = currentAlarmId ?: activeAlarmId
+    if (!alarmId.isNullOrBlank()) {
+      stopRingingInternal(alarmId, openApp = false)
+    }
+  }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -41,24 +68,18 @@ class WakeAlarmService : Service() {
     val action = intent?.action
 
     if (action == ACTION_STOP_ALARM) {
-      val alarmId = intent.getStringExtra(EXTRA_ALARM_ID) ?: currentAlarmId
-      val openApp = intent.getBooleanExtra(EXTRA_OPEN_APP_ON_STOP, true)
-      if (!alarmId.isNullOrBlank()) {
-        WakeAlarmStorage.setPendingAction(this, alarmId, System.currentTimeMillis())
-        WakeAlarmStorage.removeScheduledAlarm(this, alarmId)
-      }
-      stopMediaAndVibration()
-      if (openApp) {
-        launchMainApp()
-      }
-      stopForegroundCompat()
-      stopSelf()
+      val alarmId = intent.getStringExtra(EXTRA_ALARM_ID) ?: currentAlarmId ?: activeAlarmId
+      val openApp = intent.getBooleanExtra(EXTRA_OPEN_APP_ON_STOP, false)
+      stopRingingInternal(alarmId, openApp)
       return START_NOT_STICKY
     }
 
     val alarmId = intent?.getStringExtra(EXTRA_ALARM_ID) ?: "wake-alarm"
     val label = intent?.getStringExtra(EXTRA_ALARM_LABEL) ?: "Wake Up Alarm"
     currentAlarmId = alarmId
+    activeAlarmId = alarmId
+    activeAlarmLabel = label
+    isRinging = true
 
     acquireWakeLock()
     ensureChannel()
@@ -72,14 +93,50 @@ class WakeAlarmService : Service() {
 
     startAlarmAudio()
     startVibration()
+    scheduleAutoStopSafetyTimeout()
     openAlarmActivity(alarmId, label)
 
-    return START_STICKY
+    for (observer in ringingObservers) {
+      observer(alarmId, label)
+    }
+
+    return START_NOT_STICKY
+  }
+
+  private fun stopRingingInternal(alarmId: String?, openApp: Boolean) {
+    autoStopHandler.removeCallbacks(autoStopRunnable)
+    val nowMs = System.currentTimeMillis()
+    if (!alarmId.isNullOrBlank()) {
+      WakeAlarmStorage.setPendingAction(this, alarmId, nowMs)
+      WakeAlarmStorage.removeScheduledAlarm(this, alarmId)
+      for (observer in stoppedObservers) {
+        observer(alarmId, nowMs)
+      }
+    }
+    isRinging = false
+    activeAlarmId = null
+    activeAlarmLabel = null
+    currentAlarmId = null
+    stopMediaAndVibration()
+    if (openApp) {
+      launchMainApp(alarmId)
+    }
+    stopForegroundCompat()
+    stopSelf()
   }
 
   override fun onDestroy() {
+    autoStopHandler.removeCallbacks(autoStopRunnable)
+    isRinging = false
+    activeAlarmId = null
+    activeAlarmLabel = null
     stopMediaAndVibration()
     super.onDestroy()
+  }
+
+  private fun scheduleAutoStopSafetyTimeout() {
+    autoStopHandler.removeCallbacks(autoStopRunnable)
+    autoStopHandler.postDelayed(autoStopRunnable, MAX_RING_DURATION_MS)
   }
 
   private fun acquireWakeLock() {
@@ -87,7 +144,7 @@ class WakeAlarmService : Service() {
     val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
     wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "dayfule:WakeAlarmServiceLock").apply {
       setReferenceCounted(false)
-      acquire(10 * 60 * 1000L)
+      acquire(MAX_RING_DURATION_MS + 30_000L)
     }
   }
 
@@ -123,22 +180,27 @@ class WakeAlarmService : Service() {
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
-    val stopIntent = Intent(this, WakeAlarmService::class.java).apply {
-      action = ACTION_STOP_ALARM
-      putExtra(EXTRA_ALARM_ID, alarmId)
-      putExtra(EXTRA_OPEN_APP_ON_STOP, true)
-    }
-    val stopPending = PendingIntent.getService(
+    // Launch MainActivity directly via PendingIntent.getActivity so Android 12+ never blocks notification actions.
+    val stopAndOpenAppIntent = packageManager.getLaunchIntentForPackage(packageName)?.apply {
+      addFlags(
+        Intent.FLAG_ACTIVITY_NEW_TASK or
+          Intent.FLAG_ACTIVITY_SINGLE_TOP or
+          Intent.FLAG_ACTIVITY_CLEAR_TOP
+      )
+      putExtra(EXTRA_DIRECT_STOP_ALARM_ID, alarmId)
+    } ?: fullScreenIntent
+
+    val stopAndOpenAppPending = PendingIntent.getActivity(
       this,
       9102,
-      stopIntent,
+      stopAndOpenAppIntent,
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setSmallIcon(applicationInfo.icon)
       .setContentTitle("Wake Up Alarm")
-      .setContentText("$label · Turn off & solve 5-digit sum")
+      .setContentText("$label · Tap to turn off & solve 5-digit sum")
       .setCategory(NotificationCompat.CATEGORY_ALARM)
       .setPriority(NotificationCompat.PRIORITY_MAX)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -146,7 +208,7 @@ class WakeAlarmService : Service() {
       .setAutoCancel(false)
       .setContentIntent(fullScreenPending)
       .setFullScreenIntent(fullScreenPending, true)
-      .addAction(0, "Turn Off & Solve Math", stopPending)
+      .addAction(0, "Turn Off & Solve Math", stopAndOpenAppPending)
       .build()
   }
 
@@ -163,17 +225,20 @@ class WakeAlarmService : Service() {
       }
       startActivity(activityIntent)
     } catch (_: Exception) {
-      // Background activity restrictions on some OEMs rely on the full-screen notification intent.
+      // Background activity restrictions on some OEMs rely on the full-screen notification intent or in-app detection.
     }
   }
 
-  private fun launchMainApp() {
+  private fun launchMainApp(alarmId: String?) {
     val launchIntent = packageManager.getLaunchIntentForPackage(packageName) ?: return
     launchIntent.addFlags(
       Intent.FLAG_ACTIVITY_NEW_TASK or
         Intent.FLAG_ACTIVITY_SINGLE_TOP or
         Intent.FLAG_ACTIVITY_CLEAR_TOP
     )
+    if (!alarmId.isNullOrBlank()) {
+      launchIntent.putExtra(EXTRA_DIRECT_STOP_ALARM_ID, alarmId)
+    }
     startActivity(launchIntent)
   }
 
