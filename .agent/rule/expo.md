@@ -2,7 +2,7 @@
 
 ## SDK and dependencies
 
-Read the Expo major version in the root `package.json` before touching an Expo, EAS, or React Native API. Open `https://docs.expo.dev/versions/v<major>.0.0/` and check the page for that API. Use the [Expo documentation index](https://docs.expo.dev/llms.txt) for topics outside the SDK reference.
+Read the Expo major version in `mobile/package.json` before touching an Expo, EAS, or React Native API. Open `https://docs.expo.dev/versions/v<major>.0.0/` and check the page for that API. Use the [Expo documentation index](https://docs.expo.dev/llms.txt) for topics outside the SDK reference.
 
 Use `npx expo install <package>` for SDK-compatible dependencies and prefer Expo modules where they fit. Check available skills before adding dependencies. If the project switches to Bun and has a `bun.lock`, use `bunx` for CLI commands.
 
@@ -17,6 +17,8 @@ When `ios/` and `android/` are generated, configure native behavior in `app.json
 Use `npx eas-cli@latest build`, `submit`, and `update` for EAS builds, store submissions, and over-the-air updates. With Bun, use `bunx eas-cli`. [EAS guide](https://docs.expo.dev/eas/)
 
 ## Commands
+
+Run these commands from `mobile/`.
 
 | Task | Command |
 | --- | --- |

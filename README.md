@@ -4,9 +4,10 @@ A minimalist, 100% offline productivity and wake-up alarm mobile application bui
 
 ---
 
-## Web landing page
+## Project layout
 
-The Next.js App Router site lives in [web/](web/README.md). Run it separately from Expo.
+- [`mobile/`](mobile/package.json) contains the Expo app, native modules, Android widget, and EAS configuration. See the [mobile feature reference](mobile/FEATURES.md).
+- [`web/`](web/README.md) contains the Next.js landing page and runs independently.
 
 ## Features
 
@@ -50,13 +51,19 @@ The Next.js App Router site lives in [web/](web/README.md). Run it separately fr
 
 ### 2. Run Locally with Expo Go
 ```bash
-# Start the dev server
+cd mobile
+npm ci
 npx expo start
 ```
 Scan the QR code displayed in your terminal using the **Expo Go** app on Android.
 
 ### 3. Verify Code Quality
+
+Run these commands from `mobile/`.
+
 ```bash
+npx expo lint
+
 # TypeScript typecheck
 npx tsc --noEmit
 
@@ -68,7 +75,7 @@ npx expo-doctor
 
 ## Building for Android with EAS
 
-The project includes an `eas.json` configured for EAS Build:
+Run the EAS build commands from `mobile/`, which contains [`eas.json`](mobile/eas.json).
 
 ### Install EAS CLI (if not installed)
 ```bash
