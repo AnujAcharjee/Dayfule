@@ -53,7 +53,7 @@ const CHAPTERS: ChapterDef[] = [
     num: '05 · Wake up alarm',
     title: 'Awake yet?',
     summary:
-      'Set an alarm and Dayfule adds a High-priority Wake Up task for that day. Check it off yourself when you’re up.',
+      'Set a morning alarm to add a Wake Up task for that day. You can set one alarm per day.',
     screen: 'alarm',
   },
   {

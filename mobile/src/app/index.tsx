@@ -25,6 +25,8 @@ import { TaskEditorModal, TaskRepeatOption } from '@/components/TaskEditorModal'
 import { WakeAlarmModal } from '@/components/WakeAlarmModal';
 import { WakeAlarmRinging } from '@/components/WakeAlarmRinging';
 import { syncTodayWidget } from '@/widgets/widgetManager';
+import { AppWalkthrough } from '@/components/AppWalkthrough';
+import { importTodayCalendar } from '@/utils/deviceCalendar';
 import { DayfuleMenu } from '@/components/DayfuleMenu';
 import { listenForDailyReview, reconcileReminder, reminderSupported } from '@/utils/dailyReminder';
 import {
@@ -65,6 +67,7 @@ export default function IndexScreen() {
   const [examDays, setExamDays] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState<boolean>(true);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const [todayKey, setTodayKey] = useState(getTodayKey);
   const [pendingDate, setPendingDate] = useState<string | null>(null);
   const [archived, setArchived] = useState(false);
@@ -91,7 +94,11 @@ export default function IndexScreen() {
         repo.isExamDay(todayKey),
       ]);
       const privateWidget = await repo.getSetting('privateWidget') === 'on';
-      await syncTodayWidget(privateWidget ? todayTasks.map((task) => ({ ...task, title: 'Task' })) : todayTasks, isBreak, isExam);
+      const widgetTasks = todayTasks.map((task) => ({
+        ...task,
+        title: privateWidget ? 'Task' : task.is_calendar_import ? 'Calendar event' : task.title,
+      }));
+      await syncTodayWidget(widgetTasks, isBreak, isExam);
     } catch (err) {
       console.warn('Widget update error', err);
     }
@@ -124,9 +131,44 @@ export default function IndexScreen() {
   }, [repo, selectedYear, refreshTodayWidget]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Start the SQLite load and show its loading state for the selected year.
-    loadYearData();
-  }, [loadYearData]);
+    let active = true;
+    void repo.getSetting('walkthroughSeen').then((seen) => {
+      if (active && seen !== 'on') setWalkthroughOpen(true);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [repo]);
+
+  useEffect(() => {
+    let active = true;
+    let midnightTimer: ReturnType<typeof setTimeout>;
+    const refresh = async (initial: boolean) => {
+      const added = await importTodayCalendar(repo).catch(() => 0);
+      if (active && (initial || added > 0)) await loadYearData();
+    };
+    const scheduleMidnight = () => {
+      clearTimeout(midnightTimer);
+      const midnight = new Date();
+      midnight.setHours(24, 0, 0, 0);
+      midnightTimer = setTimeout(() => {
+        setTodayKey(getTodayKey());
+        void refresh(true);
+        scheduleMidnight();
+      }, Math.max(1, midnight.getTime() - Date.now()));
+    };
+    void refresh(true);
+    scheduleMidnight();
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        void refresh(false);
+        scheduleMidnight();
+      }
+    });
+    return () => {
+      active = false;
+      clearTimeout(midnightTimer);
+      foreground.remove();
+    };
+  }, [repo, loadYearData]);
 
   const openAlarmRinging = useCallback((alarm: WakeAlarm) => {
     void startAlarmSoundAndVibration(alarm.id, `Wake Up · ${alarm.time_hm}`);
@@ -388,11 +430,22 @@ export default function IndexScreen() {
           archived={archived}
           close={() => setMenuOpen(false)}
           onChange={() => void loadYearData()}
+          onOpenWalkthrough={() => {
+            setMenuOpen(false);
+            setWalkthroughOpen(true);
+          }}
           onOpenNewPlan={() => {
             setPlannerInitialTab('create');
             setIsStretchModalVisible(true);
           }}
         />
+      )}
+
+      {walkthroughOpen && (
+        <AppWalkthrough onFinish={() => {
+          setWalkthroughOpen(false);
+          void repo.setSetting('walkthroughSeen', 'on').catch(() => {});
+        }} />
       )}
 
       {/* Grid or Loader */}

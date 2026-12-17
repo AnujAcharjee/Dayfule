@@ -82,11 +82,11 @@ export function YearEndSection() {
     summary.completedDays + summary.breakDays + summary.examDays + summary.missedDays;
 
   const exportText = includeTitles
-    ? `Dayfule · Example 2027 Year Review (${totalDays} days)\nCompleted: ${summary.completedDays} · Break Days: ${summary.breakDays} · Exam Days: ${summary.examDays} · Missed: ${summary.missedDays}\nExample goal: ${selectedResolution.title}\nLongest streak: ${summary.longestStreak} days`
-    : `Dayfule · Example 2027 Year Review (${totalDays} days)\nCompleted: ${summary.completedDays} · Break Days: ${summary.breakDays} · Exam Days: ${summary.examDays} · Missed: ${summary.missedDays}\nTask titles hidden\nLongest streak: ${summary.longestStreak} days`;
+    ? `Dayfule · Example 2027 Year Rewind (${totalDays} days)\nCompleted: ${summary.completedDays} · Break Days: ${summary.breakDays} · Exam Days: ${summary.examDays} · Missed: ${summary.missedDays}\nExample goal: ${selectedResolution.title}\nLongest streak: ${summary.longestStreak} days`
+    : `Dayfule · Example 2027 Year Rewind (${totalDays} days)\nCompleted: ${summary.completedDays} · Break Days: ${summary.breakDays} · Exam Days: ${summary.examDays} · Missed: ${summary.missedDays}\nTask titles hidden\nLongest streak: ${summary.longestStreak} days`;
 
   return (
-    <section className="border-b border-[var(--rule)] bg-[var(--surface)]">
+    <section id="year-rewind" className="scroll-mt-24 border-b border-[var(--rule)] bg-[var(--surface)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-24 space-y-7 sm:space-y-10">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 sm:gap-6 border-b border-[var(--rule)] pb-5 sm:pb-6">
           <div>
@@ -139,12 +139,12 @@ export function YearEndSection() {
           ))}
         </div>
 
-        {/* Example Year Review & Archive Preview */}
+        {/* Example Year Rewind & Archive Preview */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-7 border border-[var(--rule)] bg-[var(--page-bg)] p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--rule)] pb-3">
               <span className="font-mono-date text-xs font-bold">
-                Example year review export
+                Example Year Rewind export
               </span>
               <button
                 type="button"
@@ -170,10 +170,11 @@ export function YearEndSection() {
               stays intact.
             </p>
             <button
+              id="year-archive"
               type="button"
               onClick={() => setArchived((v) => !v)}
               aria-pressed={archived}
-              className={`touch-target w-full px-4 rounded-lg border text-xs font-bold transition-colors shadow-sm ${
+              className={`touch-target w-full scroll-mt-24 px-4 rounded-lg border text-xs font-bold transition-colors shadow-sm ${
                 archived
                   ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
                   : 'border-[var(--text)] hover:bg-[var(--text)] hover:text-[var(--page-bg)]'

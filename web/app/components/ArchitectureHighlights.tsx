@@ -16,7 +16,7 @@ const PRINCIPLES = [
   {
     label: 'No account',
     statement: 'Open the app and start planning, with no sign-in or subscription.',
-    detail: 'Export plain-text Year Reviews locally whenever you choose.',
+    detail: 'Export plain-text Year Rewind reports locally whenever you choose.',
   },
 ];
 

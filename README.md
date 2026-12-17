@@ -31,12 +31,15 @@ A minimalist, 100% offline productivity and wake-up alarm mobile application bui
   - Check off the linked Wake Up task yourself from the day’s task list.
 - **Collapsible Side-Pull Bottom Dock**:
   - Floating **Plan**, **Today**, and **Wake Up Alarm** icon buttons with a thin blue right-edge side-pull toggle to shrink or expand them anytime.
-- **Offline Reminders & Year Review**:
+- **Offline Reminders & Year Rewind**:
   - Optional local **8:00 AM** planning reminder and **11:00 PM** daily review reminder.
-  - Offline Year Review export/sharing and one-tap Year Archiving.
+  - Offline Year Rewind export/sharing and one-tap Year Archiving.
 - **100% Offline Local SQLite Storage**:
   - Powered by `expo-sqlite` (`dayfule.db`, WAL mode) with SQLite triggers freezing past days and archived years.
   - Zero internet access, zero network requests, and zero cloud tracking.
+- **Calendar Import and Walkthrough**:
+  - On Android, enable **Menu → Calendar Import** to add today's events from calendars synced to your phone. Dayfule uses read-only permission and hides imported event details from the widget and Year Rewind exports.
+  - New installs open a short walkthrough with **Next** and **Skip**. Replay it from **Menu → App Walkthrough**.
 - **Android Home Screen Widget (`Dayfule Today`)**:
   - Minimal scrollable widget showing Today's tasks, progress %, and Break/Exam status, with an optional **Private Widget** mode hiding task titles.
   - Tap the widget to open Dayfule directly.

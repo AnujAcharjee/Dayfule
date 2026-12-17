@@ -119,6 +119,24 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
     });
   }
 
+  const schemaVersion = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+  if ((schemaVersion?.user_version ?? 0) < 5) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        CREATE TABLE IF NOT EXISTS calendar_imports (
+          date_str TEXT NOT NULL,
+          occurrence_key TEXT NOT NULL,
+          PRIMARY KEY (date_str, occurrence_key)
+        );
+
+        PRAGMA user_version = 5;
+      `);
+      if ((version?.user_version ?? 0) > 0) {
+        await db.runAsync("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('walkthroughSeen', 'on')");
+      }
+    });
+  }
+
   for (const table of ['tasks', 'break_days', 'exam_days']) {
     for (const operation of ['INSERT', 'UPDATE', 'DELETE']) {
       const guardedRows = operation === 'UPDATE' ? ['OLD', 'NEW'] : [operation === 'INSERT' ? 'NEW' : 'OLD'];

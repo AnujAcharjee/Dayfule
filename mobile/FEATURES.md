@@ -45,7 +45,7 @@ Dayfule is a 100% offline, privacy-first daily productivity and year-tracking mo
 
 ---
 
-## 6. Themes, Year Review & Local Archiving
+## 6. Themes, Year Rewind & Local Archiving
 - **Dark & Light Themes**: One-tap theme toggle in the header.
-- **Year Review & Export**: Generate and share an offline summary of a year's progress (`expo-sharing`) with optional inclusion of task titles and notes.
+- **Year Rewind & Export**: Generate and share an offline summary of a year's progress (`expo-sharing`) with optional inclusion of task titles and notes.
 - **Year Archiving**: Lock completed years into read-only archives.

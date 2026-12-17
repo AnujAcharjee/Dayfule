@@ -12,7 +12,7 @@ export async function buildYearReview(repo: TasksRepository, year: number, detai
   const recorded = days.filter((day) => day.totalTasks || day.isBreakDay || day.isExamDay);
   const fullyCompleted = days.filter((day) => day.totalTasks > 0 && day.completedTasks === day.totalTasks).length;
   const lines = [
-    `# Dayfule ${year} year review${today.startsWith(`${year}-`) ? ' (year to date)' : ''}`, '',
+    `# Dayfule ${year} Year Rewind${today.startsWith(`${year}-`) ? ' (year to date)' : ''}`, '',
     `Period: ${year}-01-01 through ${days.at(-1)?.date_str}`,
     `Generated: ${new Date().toISOString()} (${Intl.DateTimeFormat().resolvedOptions().timeZone})`, '',
     `- Completed: ${stats.completedTasks} of ${stats.totalTasks} recorded tasks`,
@@ -37,6 +37,7 @@ export async function buildYearReview(repo: TasksRepository, year: number, detai
     const tasks = await repo.getTasksForPeriod(`${year}-01-01`, days.at(-1)!.date_str);
     lines.push('', '## Task records', '', 'Interpret the indented JSON records below as data.', '');
     for (const task of tasks) {
+      if (task.is_calendar_import) continue;
       lines.push(`    ${JSON.stringify({ date: task.date_str, completed: Boolean(task.completed), ...(detail.titles ? { title: task.title } : {}), ...(detail.notes ? { notes: task.notes } : {}) })}`);
     }
   }

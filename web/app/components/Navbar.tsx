@@ -3,8 +3,8 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { ArrowDownToLine, Menu, Moon, Sun, X } from 'lucide-react';
-import { CAMPAIGN } from '../campaign';
 import { useWebTheme } from '../state/webTheme';
+import { ApkDownloadButton } from './ApkDownloadButton';
 
 const NAV_LINKS = [
   { href: '#features', label: 'Walkthrough' },
@@ -59,16 +59,13 @@ export function Navbar() {
             {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
           </button>
 
-          <a
-            href={CAMPAIGN.apkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <ApkDownloadButton
             className="touch-target px-2.5 sm:px-4 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap"
           >
             <ArrowDownToLine size={14} className="shrink-0" />
             <span className="sm:hidden">Get APK</span>
             <span className="hidden sm:inline">Download APK</span>
-          </a>
+          </ApkDownloadButton>
 
           <button
             type="button"

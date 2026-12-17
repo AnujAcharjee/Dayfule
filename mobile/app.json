@@ -12,6 +12,8 @@
       "supportsTablet": true
     },
     "android": {
+      "allowBackup": false,
+      "permissions": ["android.permission.READ_CALENDAR"],
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/icon.png"

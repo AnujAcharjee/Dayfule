@@ -1,4 +1,4 @@
-import { SQLiteDatabase } from 'expo-sqlite';
+import type { SQLiteDatabase } from 'expo-sqlite';
 import { Task, YearArchive, TaskPriority, TaskPlan, PlanSummary, WakeAlarm } from '@/types';
 import { computeAlarmTriggerMillis, formatDateKey, getTodayKey, parseDateKey } from '@/utils/dateUtils';
 
@@ -31,6 +31,7 @@ export function formatTimeHmLabel(timeHm: string): string {
 }
 
 const LEGACY_WAKE_TASK_NOTE = 'Solve 5-digit math within 10 min after stopping alarm';
+const CALENDAR_TASK_PREFIX = 'calendar-';
 
 function makeWakeTaskTitle(timeHm: string): string {
   return `Wake Up · ${formatTimeHmLabel(timeHm)}`;
@@ -48,7 +49,11 @@ export class TasksRepository {
   constructor(private db: SQLiteDatabase) {}
 
   getTasksForPeriod(start: string, end: string) {
-    return this.db.getAllAsync<Task>('SELECT * FROM tasks WHERE date_str BETWEEN ? AND ? ORDER BY date_str, created_at', [start, end]);
+    return this.db.getAllAsync<Task>(
+      `SELECT *, id GLOB '${CALENDAR_TASK_PREFIX}*' AS is_calendar_import
+       FROM tasks WHERE date_str BETWEEN ? AND ? ORDER BY date_str, created_at`,
+      [start, end]
+    );
   }
 
   async getSetting(key: string) {
@@ -104,7 +109,8 @@ export class TasksRepository {
    */
   async getTasksByDate(dateStr: string): Promise<Task[]> {
     const rows = await this.db.getAllAsync<Task>(
-      `SELECT * FROM tasks WHERE date_str = ? ORDER BY completed ASC, created_at ASC`,
+      `SELECT *, id GLOB '${CALENDAR_TASK_PREFIX}*' AS is_calendar_import
+       FROM tasks WHERE date_str = ? ORDER BY completed ASC, created_at ASC`,
       [dateStr]
     );
     return rows.map((task) =>
@@ -112,6 +118,45 @@ export class TasksRepository {
         ? { ...task, notes: null }
         : task
     );
+  }
+
+  async importCalendarTasks(
+    day: string,
+    calendarSelection: string,
+    events: { key: string; title: string }[]
+  ): Promise<number> {
+    if (day !== getTodayKey() || events.length === 0) return 0;
+    let added = 0;
+    await this.db.withExclusiveTransactionAsync(async (txn) => {
+      const [setting, blocked] = await Promise.all([
+        txn.getFirstAsync<{ value: string }>("SELECT value FROM app_settings WHERE key = 'calendarImport'"),
+        txn.getFirstAsync(
+          `SELECT 1 FROM break_days WHERE date_str = ?
+           UNION ALL SELECT 1 FROM year_archives WHERE year = CAST(substr(?, 1, 4) AS INTEGER)`,
+          [day, day]
+        ),
+      ]);
+      if (setting?.value !== calendarSelection || blocked || day !== getTodayKey()) return;
+
+      const now = new Date().toISOString();
+      for (const event of events) {
+        // Keep the import record after task deletion so a removed event stays removed.
+        const result = await txn.runAsync(
+          `INSERT INTO calendar_imports (date_str, occurrence_key) VALUES (?, ?)
+           ON CONFLICT (date_str, occurrence_key) DO NOTHING`,
+          [day, event.key]
+        );
+        if (result.changes === 0) continue;
+        const id = `${CALENDAR_TASK_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        await txn.runAsync(
+          `INSERT INTO tasks (id, date_str, title, completed, priority, created_at, updated_at)
+           VALUES (?, ?, ?, 0, 'normal', ?, ?)`,
+          [id, day, event.title, now, now]
+        );
+        added++;
+      }
+    });
+    return added;
   }
 
   /**

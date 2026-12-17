@@ -32,7 +32,6 @@ export function TodayWidget({
         borderRadius: 16,
         padding: 12,
         flexDirection: 'column',
-        justifyContent: 'space-between',
         borderColor: '#26262B',
         borderWidth: 1,
       }}
@@ -155,45 +154,48 @@ export function TodayWidget({
           />
         </FlexWidget>
       ) : (
-        <ListWidget
-          style={{
-            height: 'match_parent',
-            width: 'match_parent',
-          }}
-        >
-          {tasks.map((t, idx) => (
-            <FlexWidget
-              key={t.id || idx.toString()}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                width: 'match_parent',
-                height: 'wrap_content',
-                paddingVertical: 3.5,
-              }}
-              clickAction="OPEN_APP"
-            >
-              <TextWidget
-                text={t.completed === 1 ? '✓ ' : '○ '}
+        // Give the native list only the space below the header, inside the bottom padding.
+        <FlexWidget style={{ width: 'match_parent', height: 0, flex: 1 }}>
+          <ListWidget
+            style={{
+              height: 'match_parent',
+              width: 'match_parent',
+            }}
+          >
+            {tasks.map((t, idx) => (
+              <FlexWidget
+                key={t.id || idx.toString()}
                 style={{
-                  fontSize: 12,
-                  fontWeight: 'bold',
-                  color: t.completed === 1 ? '#2ECC71' : '#71717A',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  width: 'match_parent',
+                  height: 'wrap_content',
+                  paddingVertical: 3.5,
                 }}
-              />
-              <FlexWidget style={{ flex: 1 }}>
+                clickAction="OPEN_APP"
+              >
                 <TextWidget
-                  text={t.title}
+                  text={t.completed === 1 ? '✓ ' : '○ '}
                   style={{
                     fontSize: 12,
-                    color: t.completed === 1 ? '#71717A' : '#FAFAFA',
+                    fontWeight: 'bold',
+                    color: t.completed === 1 ? '#2ECC71' : '#71717A',
                   }}
-                  maxLines={1}
                 />
+                <FlexWidget style={{ flex: 1 }}>
+                  <TextWidget
+                    text={t.title}
+                    style={{
+                      fontSize: 12,
+                      color: t.completed === 1 ? '#71717A' : '#FAFAFA',
+                    }}
+                    maxLines={1}
+                  />
+                </FlexWidget>
               </FlexWidget>
-            </FlexWidget>
-          ))}
-        </ListWidget>
+            ))}
+          </ListWidget>
+        </FlexWidget>
       )}
     </FlexWidget>
   );

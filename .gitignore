@@ -41,3 +41,4 @@ yarn-error.*
 # generated native folders
 /mobile/ios/
 /mobile/android/
+/mobile/modules/*/android/build/

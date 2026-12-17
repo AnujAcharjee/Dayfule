@@ -27,9 +27,10 @@ import {
 } from '@/utils/dailyReminder';
 import { useTheme } from '@/context/ThemeContext';
 import { isWidgetSupported, pinTodayWidget } from '@/widgets/widgetManager';
+import { CalendarImportSettings } from './CalendarImportSettings';
 import { ActivePlansList } from './ActivePlansList';
 
-type MenuScreen = 'menu' | 'plans' | 'review' | 'reminder';
+type MenuScreen = 'menu' | 'plans' | 'review' | 'reminder' | 'calendar';
 
 interface DayfuleMenuProps {
   repo: TasksRepository;
@@ -38,6 +39,7 @@ interface DayfuleMenuProps {
   onChange: () => void;
   archived: boolean;
   onOpenNewPlan?: () => void;
+  onOpenWalkthrough: () => void;
 }
 
 export function DayfuleMenu({
@@ -47,6 +49,7 @@ export function DayfuleMenu({
   onChange,
   archived,
   onOpenNewPlan,
+  onOpenWalkthrough,
 }: DayfuleMenuProps) {
   const { colors, mode, toggleTheme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -116,7 +119,7 @@ export function DayfuleMenu({
   };
 
   const exportFile = async (saveToFolder: boolean) => {
-    const name = `dayfule-year-review-${selectedYear}.md`;
+    const name = `dayfule-year-rewind-${selectedYear}.md`;
     if (Platform.OS === 'web') {
       const url = URL.createObjectURL(new Blob([preview], { type: 'text/markdown;charset=utf-8' }));
       const link = document.createElement('a');
@@ -145,17 +148,22 @@ export function DayfuleMenu({
     });
   };
 
-  const screenTitle =
-    screen === 'plans'
-      ? 'Multi-Day Plans'
-      : screen === 'reminder'
-      ? 'Daily Reminders'
-      : screen === 'review'
-      ? 'Year Review Export'
-      : 'Dayfule Menu';
+  const screenTitle = {
+    menu: 'Menu',
+    plans: 'Multi-Day Plans',
+    reminder: 'Daily Reminders',
+    review: 'Year Rewind Export',
+    calendar: 'Calendar Import',
+  }[screen];
+
+  const backOrClose = () => {
+    if (busy) return;
+    if (screen === 'menu') close();
+    else setScreen('menu');
+  };
 
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={backOrClose}>
       <View
         style={[
           styles.modalRoot,
@@ -180,17 +188,13 @@ export function DayfuleMenu({
                 <MaterialCommunityIcons name="arrow-left" size={19} color={colors.text} />
               </TouchableOpacity>
             ) : (
-              <View style={styles.brandIconWrap}>
-                <MaterialCommunityIcons name="fire" size={18} color="#FF6D00" />
+              <View style={[styles.brandIconWrap, { backgroundColor: colors.surfaceHover }]}>
+                <MaterialCommunityIcons name="tune-variant" size={20} color={colors.text} />
               </View>
             )}
             <View>
               <Text style={[styles.navTitle, { color: colors.text }]}>{screenTitle}</Text>
-              {screen === 'menu' && (
-                <Text style={[styles.navSubtitle, { color: colors.textSecondary }]}>
-                  Plans, habits, widget & history
-                </Text>
-              )}
+
             </View>
           </View>
 
@@ -212,6 +216,18 @@ export function DayfuleMenu({
         >
           {screen === 'menu' && (
             <>
+              <View style={[styles.menuIntro, { borderColor: colors.surfaceBorder, backgroundColor: colors.surface }]}>
+                <View style={styles.introText}>
+                  <Text style={[styles.menuBrand, { color: colors.text }]}>Dayfule</Text>
+                  <Text style={[styles.menuTagline, { color: colors.textSecondary }]}>
+                    Viewing {year}{archived ? ' · Archived' : ''}
+                  </Text>
+                </View>
+                <View style={[styles.introIcon, { backgroundColor: colors.surfaceHover }]}>
+                  <MaterialCommunityIcons name="calendar-heart-outline" size={29} color={mode === 'dark' ? '#65BAFF' : '#1769AA'} />
+                </View>
+              </View>
+
               {/* Section: Planning & Routines */}
               <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
                 PLANS & ROUTINES
@@ -268,6 +284,22 @@ export function DayfuleMenu({
                     </TouchableOpacity>
                   </>
                 )}
+                <View style={[styles.divider, { backgroundColor: colors.surfaceBorder }]} />
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  activeOpacity={0.75}
+                  style={styles.menuRow}
+                  onPress={() => setScreen('calendar')}
+                >
+                  <View style={[styles.rowIconBox, { backgroundColor: colors.surfaceHover }]}>
+                    <MaterialCommunityIcons name="calendar-import" size={20} color={mode === 'dark' ? '#65BAFF' : '#1769AA'} />
+                  </View>
+                  <View style={styles.rowTextCol}>
+                    <Text style={[styles.rowTitle, { color: colors.text }]}>Calendar Import</Text>
+                    <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>Add events from your phone to Today</Text>
+                  </View>
+                  <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
+                </TouchableOpacity>
               </View>
 
               {/* Section: Habits & App */}
@@ -408,7 +440,7 @@ export function DayfuleMenu({
 
               {/* Section: Data & History */}
               <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                YEAR REVIEW & ARCHIVES
+                YEAR REWIND & ARCHIVES
               </Text>
               <View style={[styles.groupCard, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
                 <TouchableOpacity
@@ -420,7 +452,7 @@ export function DayfuleMenu({
                     <MaterialCommunityIcons name="file-document-outline" size={19} color="#2ECC71" />
                   </View>
                   <View style={styles.rowTextCol}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>Download Year Review</Text>
+                    <Text style={[styles.rowTitle, { color: colors.text }]}>Download Year Rewind</Text>
                     <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
                       Export AI-ready Markdown summary for {selectedYear}
                     </Text>
@@ -478,8 +510,23 @@ export function DayfuleMenu({
                   <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
                 </TouchableOpacity>
               </View>
+              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>HELP</Text>
+              <View style={[styles.groupCard, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
+                <TouchableOpacity accessibilityRole="button" activeOpacity={0.75} style={styles.menuRow} onPress={onOpenWalkthrough}>
+                  <View style={[styles.rowIconBox, { backgroundColor: colors.surfaceHover }]}>
+                    <MaterialCommunityIcons name="compass-outline" size={20} color={colors.text} />
+                  </View>
+                  <View style={styles.rowTextCol}>
+                    <Text style={[styles.rowTitle, { color: colors.text }]}>App Walkthrough</Text>
+                    <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>Learn the grid, Today, plans, and alarms</Text>
+                  </View>
+                  <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
+                </TouchableOpacity>
+              </View>
             </>
           )}
+
+          {screen === 'calendar' && <CalendarImportSettings repo={repo} onChange={onChange} />}
 
           {screen === 'plans' && (
             <View style={styles.subScreenWrap}>
@@ -786,7 +833,6 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 109, 0, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -794,10 +840,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '800',
     letterSpacing: -0.3,
-  },
-  navSubtitle: {
-    fontSize: 12,
-    marginTop: 1,
   },
   circleBtn: {
     width: 34,
@@ -815,6 +857,19 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 36,
   },
+  menuIntro: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 20,
+    marginBottom: 24,
+  },
+  introText: { flex: 1 },
+  menuBrand: { fontSize: 29, fontWeight: '800', letterSpacing: -1 },
+  menuTagline: { fontSize: 13, marginTop: 4, lineHeight: 19 },
+  introIcon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   sectionLabel: {
     fontSize: 11,
     fontWeight: '800',

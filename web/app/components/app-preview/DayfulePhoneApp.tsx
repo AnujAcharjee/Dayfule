@@ -7,18 +7,14 @@ import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
-  Eye,
-  EyeOff,
   Flame,
   LayoutGrid,
   Menu,
   Moon,
   Plus,
-  Smartphone,
   Sparkles,
   Sun,
   Target,
-  X,
   Zap,
 } from 'lucide-react';
 import { CAMPAIGN } from '../../campaign';
@@ -26,6 +22,7 @@ import { calcDayStats, useDemo } from '../../state/demoStore';
 import { DeviceFrame } from '../DeviceFrame';
 import { PhoneAppAlarm } from './PhoneAppAlarm';
 import { PhoneAppDaySheet } from './PhoneAppDaySheet';
+import { PhoneAppMenu } from './PhoneAppMenu';
 import { PhoneAppPlanner } from './PhoneAppPlanner';
 import { PhoneAppWidget } from './PhoneAppWidget';
 import { ProgressRingSvg } from './ProgressRingSvg';
@@ -163,6 +160,7 @@ export function DayfulePhoneApp({
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-label="Open Dayfule menu"
+                aria-expanded={menuOpen}
                 className={`relative w-7 h-7 rounded-full border flex items-center justify-center ${iconBtn}`}
               >
                 <Menu size={12} />
@@ -393,53 +391,12 @@ export function DayfulePhoneApp({
             </button>
           </div>
 
-          {/* Quick Menu Popover inside phone */}
           {menuOpen && (
-            <div className="absolute inset-0 z-30 bg-black/55 flex flex-col justify-start p-3">
-              <div className={`rounded-2xl border p-3 space-y-2 shadow-2xl ${sheetBg}`}>
-                <div
-                  className={`flex items-center justify-between pb-1 border-b ${
-                    isDark ? 'border-white/10' : 'border-zinc-200'
-                  }`}
-                >
-                  <span className="text-[12px] font-bold">Dayfule Menu</span>
-                  <button
-                    type="button"
-                    onClick={() => setMenuOpen(false)}
-                    aria-label="Close menu"
-                    className={`w-6 h-6 rounded-full flex items-center justify-center ${
-                      isDark ? 'bg-zinc-800 text-zinc-300' : 'bg-zinc-200 text-zinc-700'
-                    }`}
-                  >
-                    <X size={12} />
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => dispatch({ type: 'TOGGLE_WIDGET_PRIVACY' })}
-                  className={`w-full px-2.5 py-2 rounded-xl border text-[11px] font-semibold flex items-center justify-between ${cardBg}`}
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    {state.widgetPrivate ? <EyeOff size={12} /> : <Eye size={12} />}
-                    <span>Private Widget</span>
-                  </span>
-                  <span className="text-[10px] font-mono-date text-[#0A84FF]">
-                    {state.widgetPrivate ? 'ON' : 'OFF'}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setScreen('widget')}
-                  className={`w-full px-2.5 py-2 rounded-xl border text-[11px] font-semibold flex items-center justify-between ${cardBg}`}
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <Smartphone size={12} />
-                    <span>Preview Android Widget</span>
-                  </span>
-                  <span className="text-[10px] text-[#FF6D00]">Open →</span>
-                </button>
-              </div>
-            </div>
+            <PhoneAppMenu
+              close={() => setMenuOpen(false)}
+              openPlanner={() => setScreen('planner')}
+              openWidget={() => setScreen('widget')}
+            />
           )}
 
           {/* Real App Bottom Sheets Overlaid Over Calendar */}

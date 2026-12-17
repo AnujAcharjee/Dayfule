@@ -6,6 +6,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { CAMPAIGN } from '../campaign';
 import { useDemo } from '../state/demoStore';
 import { DayfulePhoneApp, PhoneAppScreen } from './app-preview/DayfulePhoneApp';
+import { ApkDownloadButton } from './ApkDownloadButton';
 
 export function ProductRevealSection() {
   const { selectedResolution } = useDemo();
@@ -118,14 +119,11 @@ export function ProductRevealSection() {
                   >
                     See how it works
                   </a>
-                  <a
-                    href={CAMPAIGN.apkUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <ApkDownloadButton
                     className="touch-target px-5 rounded-lg border border-[var(--text)] text-[var(--text)] font-bold text-sm inline-flex items-center justify-center hover:bg-[var(--text)] hover:text-[var(--page-bg)] transition-colors shadow-sm"
                   >
                     Download for Android
-                  </a>
+                  </ApkDownloadButton>
                 </div>
               </div>
             </div>

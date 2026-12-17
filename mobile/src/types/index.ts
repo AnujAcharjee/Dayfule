@@ -9,6 +9,7 @@ export interface Task {
   priority: TaskPriority;
   notes?: string | null;
   plan_id?: string | null;
+  is_calendar_import?: number;
   created_at: string;
   updated_at: string;
 }

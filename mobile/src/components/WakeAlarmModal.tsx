@@ -67,6 +67,7 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
   const [alarms, setAlarms] = useState<WakeAlarm[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
   const [exactAllowed, setExactAllowed] = useState(true);
   const [notifAllowed, setNotifAllowed] = useState(true);
   const [fullScreenAllowed, setFullScreenAllowed] = useState(true);
@@ -101,6 +102,7 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
     if (visible) {
       setMessage(null);
       setChosenDate(null);
+      setShowInfo(false);
     }
   }
 
@@ -264,10 +266,21 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
               <View style={styles.titleRow}>
                 <MaterialCommunityIcons name="alarm" size={20} color={ACCENT_BLUE} />
                 <Text style={[styles.title, { color: colors.text }]}>Wake Up Alarm</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="How Wake Up Alarm works"
+                  accessibilityState={{ expanded: showInfo }}
+                  hitSlop={6}
+                  onPress={() => setShowInfo((shown) => !shown)}
+                  style={styles.infoButton}
+                >
+                  <MaterialCommunityIcons
+                    name={showInfo ? 'information' : 'information-outline'}
+                    size={17}
+                    color={colors.textSecondary}
+                  />
+                </TouchableOpacity>
               </View>
-              <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                1 alarm per day · High-priority task to check off
-              </Text>
             </View>
             <TouchableOpacity
               onPress={onClose}
@@ -277,6 +290,14 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
               <MaterialCommunityIcons name="close" size={18} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
+
+          {showInfo && (
+            <View style={[styles.infoRow, { backgroundColor: colors.card, borderColor: colors.surfaceBorder }]}>
+              <Text accessibilityLiveRegion="polite" style={[styles.infoText, { color: colors.textSecondary }]}>
+                Set a morning alarm to add a Wake Up task for that day. One alarm per day.
+              </Text>
+            </View>
+          )}
 
           <ScrollView
             showsVerticalScrollIndicator={false}
@@ -666,7 +687,7 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 14,
   },
@@ -683,10 +704,24 @@ const styles = StyleSheet.create({
     fontSize: 19,
     fontWeight: '700',
     letterSpacing: -0.3,
+    flexShrink: 1,
   },
-  subtitle: {
-    fontSize: 12,
-    marginTop: 4,
+  infoButton: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  infoRow: {
+    borderWidth: 1,
+    borderRadius: 8,
+    marginBottom: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+  },
+  infoText: {
+    fontSize: 11,
+    lineHeight: 15,
   },
   closeBtn: {
     width: 32,

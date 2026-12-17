@@ -20,8 +20,8 @@ export async function widgetTaskHandler(props: WidgetTaskHandlerProps) {
           const [tasks, isBreak, isExam, privacy] = await Promise.all([
             repo.getTasksByDate(today), repo.isBreakDay(today), repo.isExamDay(today), repo.getSetting('privateWidget'),
           ]);
-          renderWidget(<TodayWidget tasks={tasks.map(({ id, title, completed }) => ({
-            id, title: privacy === 'on' ? 'Task' : title, completed,
+          renderWidget(<TodayWidget tasks={tasks.map(({ id, title, completed, is_calendar_import }) => ({
+            id, title: privacy === 'on' ? 'Task' : is_calendar_import ? 'Calendar event' : title, completed,
           }))} isBreak={isBreak} isExam={isExam} />);
         } finally {
           await db.closeAsync();

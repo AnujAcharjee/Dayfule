@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { ArrowDownToLine } from 'lucide-react';
 import { CAMPAIGN } from '../campaign';
+import { ApkDownloadButton } from './ApkDownloadButton';
 
 export function DownloadSection() {
   const [qrSvg, setQrSvg] = useState<string>('');
@@ -51,22 +52,13 @@ export function DownloadSection() {
               </p>
 
               <div className="pt-1">
-                <a
-                  href={CAMPAIGN.apkUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <ApkDownloadButton
                   className="touch-target px-6 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-[0_8px_20px_-6px_rgba(233,83,22,0.45)] w-full sm:w-auto"
                 >
                   <ArrowDownToLine size={16} />
                   <span>Download Android APK</span>
-                </a>
+                </ApkDownloadButton>
               </div>
-
-              <p className="text-xs font-mono-date text-[var(--muted)] max-w-2xl leading-relaxed">
-                Because Dayfule isn&apos;t on the Google Play Store yet, Android may ask you to allow
-                browser installs after downloading the APK. Installing it is completely safe, and the
-                app runs 100% offline.
-              </p>
             </div>
 
             {/* Locally generated SVG QR code on desktop */}

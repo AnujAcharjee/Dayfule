@@ -10,9 +10,8 @@ export function Footer() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
           <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
             <div className="text-[var(--text)] font-bold text-sm">DAYFULE</div>
-            <p className="leading-relaxed">
-              Offline Productivity Tracker. Built by Anuj Acharjee.
-            </p>
+            <p className="leading-relaxed">Offline Productivity Tracker.</p>
+            <p className="leading-relaxed">Built by Anuj Acharjee.</p>
           </div>
 
           <div className="space-y-2">
