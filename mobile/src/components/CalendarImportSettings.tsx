@@ -61,15 +61,35 @@ export function CalendarImportSettings({ repo, onChange }: {
   const selectedVisible = calendars.filter(({ id }) => selected.includes(id)).map(({ id }) => id);
   const active = saved.length > 0;
   const canSave = selectedVisible.length > 0 && !busy && !loading;
+  const privacyAccent = mode === 'dark' ? '#65BAFF' : '#1769AA';
 
   return (
     <View style={styles.content}>
       <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
         <Text style={[styles.title, { color: colors.text }]}>Calendar events in Today</Text>
         <Text style={[styles.copy, { color: colors.textSecondary }]}>
-          Open Dayfule to import today’s events from calendars already synced to your phone. Imports use
-          read-only access, stay on this device, and hide event details from the widget and Year Rewind export.
+          Add today’s events as tasks from the calendars you choose.
         </Text>
+        <View style={[styles.privacyCard, { backgroundColor: colors.surfaceHover }]}>
+          <View style={styles.privacyHeading}>
+            <MaterialCommunityIcons name="shield-check-outline" size={21} color={privacyAccent} />
+            <Text accessibilityRole="header" style={[styles.label, { color: colors.text }]}>
+              Your calendar stays private
+            </Text>
+          </View>
+          <Text style={[styles.copy, { color: colors.textSecondary }]}>
+            <Text style={[styles.label, { color: colors.text }]}>Read-only. </Text>
+            Dayfule reads events already synced to your phone. It leaves your calendar unchanged.
+          </Text>
+          <Text style={[styles.copy, { color: colors.textSecondary }]}>
+            <Text style={[styles.label, { color: colors.text }]}>On this device. </Text>
+            Import works offline. Event details stay hidden from your widget and Year Rewind export.
+          </Text>
+          <Text style={[styles.copy, { color: colors.textSecondary }]}>
+            <Text style={[styles.label, { color: colors.text }]}>Your choice. </Text>
+            You can turn off imports here anytime or revoke access in Android settings.
+          </Text>
+        </View>
       </View>
 
       {!deviceCalendarAvailable ? (
@@ -179,6 +199,8 @@ export function CalendarImportSettings({ repo, onChange }: {
 const styles = StyleSheet.create({
   content: { gap: 14 },
   card: { gap: 10, padding: 16, borderWidth: 1, borderRadius: 18 },
+  privacyCard: { gap: 8, padding: 12, marginTop: 2, borderRadius: 13 },
+  privacyHeading: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   title: { fontSize: 16, fontWeight: '700' },
   label: { fontSize: 14, fontWeight: '600' },
   copy: { fontSize: 14, lineHeight: 21 },

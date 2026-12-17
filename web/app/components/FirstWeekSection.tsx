@@ -122,15 +122,12 @@ export function FirstWeekSection() {
       >
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 border-b border-[var(--rule)] pb-4 sm:pb-5">
           <div>
-            <div className="font-mono-date text-xs text-[var(--muted)]">
-              Example week · January 1 – 8, 2027
-            </div>
-            <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl uppercase mt-1.5 sm:mt-2 leading-[0.96]">
+            <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl uppercase leading-[0.96]">
               The first week feels easy. Then life happens.
             </h2>
           </div>
           <p className="font-mono-date text-xs text-[var(--muted)] max-w-xs">
-            Your example goal: <strong className="text-[var(--text)]">{selectedResolution.title}</strong>
+            Goal: <strong className="text-[var(--text)]">{selectedResolution.title}</strong>
           </p>
         </div>
 
@@ -217,11 +214,10 @@ export function FirstWeekSection() {
           </div>
         </div>
 
-        <div data-week-caption className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-3 sm:gap-4 pt-1 sm:pt-2">
+        <div data-week-caption className="pt-1 sm:pt-2">
           <p className="font-serif-italic text-2xl sm:text-3xl lg:text-4xl leading-tight">
             &ldquo;The excitement wears off. Life gets busy.&rdquo;
           </p>
-          <span className="font-mono-date text-xs text-[var(--muted)]">Example week</span>
         </div>
       </div>
     </section>

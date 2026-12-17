@@ -44,13 +44,14 @@ function MenuRow({ icon, title, action, href, checked }: {
   );
 }
 
-export function PhoneAppMenu({ close, openPlanner, openWidget }: {
+export function PhoneAppMenu({ close, openPlanner, openWidget, initialPage = null }: {
   close: () => void;
   openPlanner: () => void;
   openWidget: () => void;
+  initialPage?: keyof typeof menuDetails | null;
 }) {
   const { state, dispatch } = useDemo();
-  const [page, setPage] = useState<keyof typeof menuDetails | null>(null);
+  const [page, setPage] = useState(initialPage);
   const dark = state.demoTheme === 'dark';
   const planTasks = Object.values(state.tasksByDate).flat().filter((task) => task.id.startsWith('plan-'));
   const groupStyle = 'overflow-hidden divide-y divide-current/10 rounded-xl border border-current/10 bg-current/5';

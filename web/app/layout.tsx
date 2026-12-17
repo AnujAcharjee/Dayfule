@@ -49,7 +49,7 @@ const ibmPlexMono = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://dayfule.anujacharjee.com'),
-  title: 'Dayfule | What Happens on January 8th?',
+  title: 'Dayfule | What Happens After Week One?',
   description:
     'Plan your days, track your progress across the year, and keep your data on your phone. Offline Android daily planner & wake-up alarm.',
   keywords: [

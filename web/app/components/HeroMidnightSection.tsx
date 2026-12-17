@@ -1,6 +1,9 @@
+
+
 'use client';
 
 import React from 'react';
+import { LockKeyhole } from 'lucide-react';
 
 type TrackerDayStatus = 'done' | 'partial' | 'missed' | 'break';
 
@@ -85,7 +88,7 @@ export function HeroMidnightSection() {
             </div>
 
             <h1 className="font-display text-[clamp(2.45rem,11vw,5.75rem)] leading-[0.92] uppercase tracking-tight">
-              What happens on January 8th?
+              What happens after week one?
             </h1>
 
             <p className="text-lg sm:text-2xl leading-snug max-w-2xl">
@@ -94,6 +97,17 @@ export function HeroMidnightSection() {
               </span>{' '}
               Dayfule helps you plan each day and see your progress across the year.
             </p>
+            <div className="flex w-fit max-w-full items-center gap-3 border-t border-[var(--rule)] pt-3.5">
+              <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--rule)] text-[var(--accent)]">
+                <LockKeyhole size={16} aria-hidden="true" />
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-sm font-semibold text-[var(--text)]">Your data stays on your phone.</p>
+                <p className="text-xs leading-relaxed text-[var(--muted)]">
+                  Fully offline. No sign-in or tracking.
+                </p>
+              </div>
+            </div>
           </div>
 
           {/* Right: Physical Wire-Bound Calendar Line-Art (Light/Dark ink lines, green/yellow borders only, no color fill) */}
@@ -138,23 +152,12 @@ export function HeroMidnightSection() {
                 </div>
 
                 {/* Top Month Header */}
-                <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--cal-border-sub)] pb-2.5 sm:pb-3">
-                  <div>
-                    <div className="font-serif text-xl sm:text-[28px] leading-none tracking-tight text-[var(--cal-ink)]">
-                      January 2026
-                    </div>
-                    <div className="text-[10.5px] sm:text-xs text-[var(--cal-muted)] mt-1 sm:mt-1.5">
-                      Strong Week 1, then consistency fades after Jan 8.
-                    </div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[var(--cal-border-sub)] pb-2.5 sm:pb-3">
+                  <div className="font-serif text-xl sm:text-[28px] leading-none tracking-tight text-[var(--cal-ink)]">
+                    January 2026
                   </div>
-
-                  <div className="text-right font-mono-date">
-                    <div className="text-base sm:text-lg font-bold text-[var(--cal-ink)] leading-none">
-                      {summary.monthAvg}%
-                    </div>
-                    <div className="text-[9.5px] sm:text-[10px] text-[var(--cal-muted)] mt-0.5 sm:mt-1">
-                      Month avg
-                    </div>
+                  <div className="font-mono-date text-[11px] sm:text-sm font-normal text-[var(--cal-muted)]">
+                    Efficiency log
                   </div>
                 </div>
 
@@ -190,6 +193,8 @@ export function HeroMidnightSection() {
                       let statusText = '0%';
                       let statusStyle: React.CSSProperties = { color: 'var(--cal-dim)' };
                       let dayStyle: React.CSSProperties = { color: 'var(--cal-muted)' };
+                      const isMissed = item.status === 'missed';
+                      const isJan8 = item.day === 8;
 
                       if (item.status === 'done') {
                         innerStyle = { border: '1.5px solid var(--cal-green)' };
@@ -198,10 +203,9 @@ export function HeroMidnightSection() {
                         dayStyle = { color: 'var(--cal-ink)' };
                       } else if (item.status === 'partial') {
                         innerStyle = {
-                          border:
-                            item.day === 8
-                              ? '1.5px solid var(--cal-yellow-hi)'
-                              : '1.5px solid var(--cal-yellow)',
+                          border: isJan8
+                            ? '1.5px solid var(--cal-yellow-hi)'
+                            : '1.5px solid var(--cal-yellow)',
                         };
                         statusText = `${item.pct}%`;
                         statusStyle = { color: 'var(--cal-yellow)' };
@@ -220,17 +224,37 @@ export function HeroMidnightSection() {
                         >
                           <div
                             style={innerStyle}
-                            className="h-full w-full px-1 sm:px-1.5 py-0.5 sm:py-1 flex flex-col justify-between bg-transparent"
+                            className="relative h-full w-full px-1 sm:px-1.5 py-0.5 sm:py-1 flex flex-col justify-between bg-transparent overflow-hidden"
                           >
+                            {/* Subtle single diagonal line on missed 0% days to highlight empty gaps */}
+                            {isMissed && (
+                              <svg
+                                aria-hidden="true"
+                                viewBox="0 0 40 40"
+                                preserveAspectRatio="none"
+                                className="pointer-events-none absolute inset-0 w-full h-full"
+                              >
+                                <line
+                                  x1="6"
+                                  y1="34"
+                                  x2="34"
+                                  y2="6"
+                                  stroke="var(--cal-grid)"
+                                  strokeWidth="1"
+                                />
+                              </svg>
+                            )}
+
                             <span
                               style={dayStyle}
-                              className="text-[9px] sm:text-[10px] font-semibold leading-none"
+                              className="relative z-10 text-[9px] sm:text-[10px] font-semibold leading-none"
                             >
                               {item.day}
                             </span>
+
                             <span
                               style={statusStyle}
-                              className="text-[8px] sm:text-[10px] font-bold leading-none text-right tracking-tight"
+                              className="relative z-10 text-[8px] sm:text-[10px] font-bold leading-none text-right tracking-tight"
                             >
                               {statusText}
                             </span>
@@ -241,30 +265,65 @@ export function HeroMidnightSection() {
                   </div>
                 </div>
 
+                {/* Border-Only Key */}
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[10px] font-mono-date text-[var(--cal-muted)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="w-2.5 h-2.5 inline-block bg-transparent"
+                      style={{ border: '1.5px solid var(--cal-green)' }}
+                    />
+                    100% done
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="w-2.5 h-2.5 inline-block bg-transparent"
+                      style={{ border: '1.5px solid var(--cal-yellow)' }}
+                    />
+                    Partial day
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className="w-2.5 h-2.5 inline-block bg-transparent"
+                      style={{ border: '1px dashed var(--cal-border-sub)' }}
+                    />
+                    Break / missed
+                  </span>
+                </div>
+
                 {/* Line-Art Consistency Drop Visual + Week Summary */}
-                <div className="pt-0.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-[11px] sm:text-xs font-mono-date">
+                <div className="pt-1 border-t border-[var(--cal-grid)] flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-[11px] sm:text-xs font-mono-date">
                   <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-[var(--cal-muted)]">
                     <svg
-                      viewBox="0 0 88 20"
-                      className="w-16 sm:w-20 h-4 sm:h-5 shrink-0"
+                      viewBox="0 0 112 22"
+                      className="w-24 sm:w-28 h-5 shrink-0"
                       fill="none"
                       aria-hidden="true"
                     >
                       <line
                         x1="0"
-                        y1="18"
-                        x2="88"
-                        y2="18"
+                        y1="19"
+                        x2="112"
+                        y2="19"
                         stroke="var(--cal-grid)"
                         strokeWidth="1"
                       />
+                      {/* Vertical drop divider at Jan 8 */}
+                      <line
+                        x1="33"
+                        y1="2"
+                        x2="33"
+                        y2="19"
+                        stroke="var(--cal-border-sub)"
+                        strokeWidth="1"
+                        strokeDasharray="2 2"
+                      />
                       <polyline
-                        points="2,3 6,3 10,3 14,3 18,3 22,3 25,3 29,10 33,12 37,17 44,9 48,17 52,17 55,13 59,17 65,10 69,14 73,17 77,17 80,12 84,17 87,17"
+                        points="2,4 28,4 33,11 38,13 43,18 52,9 57,18 62,18 67,14 72,18 81,11 86,15 91,18 96,18 101,13 106,18 110,18"
                         stroke="var(--cal-wire)"
-                        strokeWidth="1.25"
+                        strokeWidth="1.3"
                         strokeLinejoin="round"
                       />
-                      <circle cx="29" cy="10" r="2" fill="var(--cal-yellow)" />
+                      <circle cx="33" cy="11" r="2.2" fill="var(--cal-yellow-hi)" />
                     </svg>
 
                     <span>
@@ -277,13 +336,6 @@ export function HeroMidnightSection() {
                       <strong style={{ color: 'var(--cal-yellow)' }}>{summary.restAvg}%</strong>
                     </span>
                   </div>
-
-                  <a
-                    href="#first-week"
-                    className="font-sans font-bold text-[var(--cal-ink)] border-b border-[var(--cal-ink)] hover:text-[var(--accent)] hover:border-[var(--accent)] transition-colors"
-                  >
-                    See the first week ↓
-                  </a>
                 </div>
               </div>
             </div>

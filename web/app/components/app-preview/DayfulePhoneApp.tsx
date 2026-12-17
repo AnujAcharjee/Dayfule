@@ -27,7 +27,7 @@ import { PhoneAppPlanner } from './PhoneAppPlanner';
 import { PhoneAppWidget } from './PhoneAppWidget';
 import { ProgressRingSvg } from './ProgressRingSvg';
 
-export type PhoneAppScreen = 'calendar' | 'day' | 'planner' | 'alarm' | 'widget';
+export type PhoneAppScreen = 'calendar' | 'day' | 'planner' | 'alarm' | 'widget' | 'calendar-import';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTH_NAMES = [
@@ -160,7 +160,7 @@ export function DayfulePhoneApp({
                 type="button"
                 onClick={() => setMenuOpen((v) => !v)}
                 aria-label="Open Dayfule menu"
-                aria-expanded={menuOpen}
+                aria-expanded={menuOpen || activeScreen === 'calendar-import'}
                 className={`relative w-7 h-7 rounded-full border flex items-center justify-center ${iconBtn}`}
               >
                 <Menu size={12} />
@@ -391,9 +391,14 @@ export function DayfulePhoneApp({
             </button>
           </div>
 
-          {menuOpen && (
+          {(menuOpen || activeScreen === 'calendar-import') && (
             <PhoneAppMenu
-              close={() => setMenuOpen(false)}
+              key={activeScreen === 'calendar-import' ? 'calendar-import' : 'menu'}
+              initialPage={activeScreen === 'calendar-import' ? 'calendar' : null}
+              close={() => {
+                if (activeScreen === 'calendar-import') setScreen('calendar');
+                else setMenuOpen(false);
+              }}
               openPlanner={() => setScreen('planner')}
               openWidget={() => setScreen('widget')}
             />

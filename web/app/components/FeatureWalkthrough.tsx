@@ -64,6 +64,14 @@ const CHAPTERS: ChapterDef[] = [
       'Keep today’s tasks on your Android home screen. Hide task titles when others can see your screen, with optional local 8 AM and 11 PM reminders.',
     screen: 'widget',
   },
+  {
+    id: 'chapter-calendar-import',
+    num: '07 · Calendar import',
+    title: 'Bring your calendar into Today.',
+    summary:
+      'Choose which calendars to import on Android. Dayfule adds today’s events already synced to your phone as tasks, using read-only access with no Google sign-in.',
+    screen: 'calendar-import',
+  },
 ];
 
 export function FeatureWalkthrough() {
@@ -377,6 +385,10 @@ export function FeatureWalkthrough() {
       );
     }
 
+    if (CHAPTERS[idx].screen === 'calendar-import') {
+      return <p className="text-xs text-[var(--muted)]">On Android, open Menu → Calendar Import.</p>;
+    }
+
     return (
       <div className="pt-3 flex flex-wrap items-center gap-3">
         <button
@@ -422,7 +434,7 @@ export function FeatureWalkthrough() {
                 <span className="font-bold text-[var(--accent)]">
                   {CHAPTERS[activeChapter].num}
                 </span>
-                <span>0{activeChapter + 1} / 06</span>
+                <span>{String(activeChapter + 1).padStart(2, '0')} / {String(CHAPTERS.length).padStart(2, '0')}</span>
               </div>
 
               {/* Single scaled DayfulePhoneApp fixed at top half while chapters scroll below */}
@@ -468,7 +480,7 @@ export function FeatureWalkthrough() {
             </div>
           </div>
 
-          {/* Right Column: Desktop 6 Feature Chapters */}
+          {/* Right Column: Desktop Feature Chapters */}
           <div className="walkthrough-desktop-stage flex-col lg:col-span-7 divide-y divide-[var(--rule)] lg:divide-y-0">
             {CHAPTERS.map((chapter, idx) => (
               <article
