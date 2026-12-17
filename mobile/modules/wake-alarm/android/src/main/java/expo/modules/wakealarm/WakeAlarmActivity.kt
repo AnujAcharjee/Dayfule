@@ -69,7 +69,7 @@ class WakeAlarmActivity : Activity() {
     }
 
     val subtitle = TextView(this).apply {
-      text = "$label\nTurn off alarm, then solve a quick 5-digit sum within 10 minutes."
+      text = "$label"
       setTextColor(Color.parseColor("#9CA3AF"))
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
       gravity = Gravity.CENTER
@@ -86,7 +86,7 @@ class WakeAlarmActivity : Activity() {
     }
 
     val turnOffButton = Button(this).apply {
-      text = "Turn Off & Solve Math"
+      text = "Turn Off Alarm"
       isAllCaps = false
       setTextColor(Color.WHITE)
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)

@@ -3,7 +3,7 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { WakeAlarm } from '@/types';
-import { parseDateKey } from './dateUtils';
+import { computeAlarmTriggerMillis } from './dateUtils';
 import { formatTimeHmLabel } from '@/database/tasksRepository';
 
 interface WakeAlarmNativeModule {
@@ -99,13 +99,6 @@ export async function openAlarmNotificationSettings(): Promise<boolean> {
   }
 }
 
-export function computeAlarmTriggerMillis(dateStr: string, timeHm: string): number {
-  const [hh, mm] = timeHm.split(':').map(Number);
-  const d = parseDateKey(dateStr);
-  d.setHours(hh, mm, 0, 0);
-  return d.getTime();
-}
-
 export async function prepareWakeAlarmPermissions(): Promise<boolean> {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(WAKE_FALLBACK_CHANNEL_ID, {
@@ -144,7 +137,7 @@ export async function scheduleSingleSystemAlarm(alarm: WakeAlarm): Promise<boole
       identifier: alarm.id,
       content: {
         title: 'Wake Up Alarm',
-        body: `${label} · Turn off & solve 5-digit math within 10 min`,
+        body: `${label} · Open Dayfule to turn off the alarm`,
         sound: 'default',
         priority: Notifications.AndroidNotificationPriority.MAX,
         data: { kind: WAKE_ALARM_NOTIFICATION_KIND, alarmId: alarm.id },

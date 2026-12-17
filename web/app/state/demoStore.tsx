@@ -33,7 +33,7 @@ export interface DemoState {
   demoTheme: DemoTheme;
   plannerPreset: PlannerPreset;
   widgetPrivate: boolean;
-  alarmSolved: boolean;
+  wakeAlarms: Record<string, { time: string; taskId: string }>;
   dayModes: Record<string, DayMode>;
   tasksByDate: Record<string, DemoTask[]>;
   interactions: {
@@ -64,7 +64,8 @@ type Action =
   | { type: 'SET_DAY_MODE'; dateStr: string; mode: DayMode }
   | { type: 'SET_PLANNER_PRESET'; preset: PlannerPreset }
   | { type: 'SAVE_PLAN'; title: string; priority: TaskPriority; preset: PlannerPreset }
-  | { type: 'SOLVE_ALARM' }
+  | { type: 'SET_WAKE_ALARMS'; dates: string[]; time: string; timeLabel: string; now: number }
+  | { type: 'CANCEL_WAKE_ALARM'; date: string }
   | { type: 'TOGGLE_WIDGET_PRIVACY' }
   | { type: 'MARK_UI_TRIED' }
   | { type: 'RESET_DEMO' };
@@ -111,7 +112,6 @@ function buildSeededTasks(resolutionId: ResolutionId): Record<string, DemoTask[]
     {
       id: 'jan8-wake',
       title: `Wake Up · 6:30 AM`,
-      note: 'Solve 5-digit sum within 10 min after stopping alarm',
       priority: 'high',
       completed: false,
       isAlarmTask: true,
@@ -174,7 +174,7 @@ function createInitialState(resolutionId: ResolutionId = 'read'): DemoState {
     demoTheme: 'dark',
     plannerPreset: '7d',
     widgetPrivate: false,
-    alarmSolved: false,
+    wakeAlarms: {},
     dayModes: buildInitialDayModes(),
     tasksByDate: buildSeededTasks(resolutionId),
     interactions: {
@@ -186,7 +186,7 @@ function createInitialState(resolutionId: ResolutionId = 'read'): DemoState {
   };
 }
 
-function addDaysKey(baseDateStr: string, offsetDays: number): string {
+export function addDaysKey(baseDateStr: string, offsetDays: number): string {
   const [y, m, d] = baseDateStr.split('-').map(Number);
   const dt = new Date(y, m - 1, d + offsetDays);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
@@ -372,10 +372,12 @@ function demoReducer(state: DemoState, action: Action): DemoState {
       const current = state.tasksByDate[action.dateStr] ?? [];
       const nextModes = { ...state.dayModes, [action.dateStr]: action.mode };
       let nextList = current;
+      const wakeAlarms = { ...state.wakeAlarms };
 
       if (action.mode === 'break') {
         // Confirming Break Day clears scheduled tasks on that date
         nextList = [];
+        delete wakeAlarms[action.dateStr];
       } else if (action.mode === 'exam') {
         const cleaned = current.filter((t) => !t.isExamAuto);
         const hasExam = current.some((t) => t.title.trim().toLowerCase() === 'exam');
@@ -402,6 +404,7 @@ function demoReducer(state: DemoState, action: Action): DemoState {
       return {
         ...state,
         dayModes: nextModes,
+        wakeAlarms,
         tasksByDate: {
           ...state.tasksByDate,
           [action.dateStr]: nextList,
@@ -457,36 +460,45 @@ function demoReducer(state: DemoState, action: Action): DemoState {
       };
     }
 
-    case 'SOLVE_ALARM': {
-      const targetDate = CAMPAIGN.demoDate;
-      const list = state.tasksByDate[targetDate] ?? [];
-      const hasAlarm = list.some((t) => t.isAlarmTask);
-      const updatedList: DemoTask[] = hasAlarm
-        ? list.map((t) => (t.isAlarmTask ? { ...t, completed: true, priority: 'high' } : t))
-        : [
-            {
-              id: 'jan8-wake',
-              title: 'Wake Up · 6:30 AM',
-              note: 'Verified 5-digit math within 10 min',
-              priority: 'high',
-              completed: true,
-              isAlarmTask: true,
-            },
-            ...list,
-          ];
+    case 'SET_WAKE_ALARMS': {
+      const wakeAlarms = { ...state.wakeAlarms };
+      const tasksByDate = { ...state.tasksByDate };
+      for (const date of action.dates) {
+        if (state.dayModes[date] === 'break') continue;
+        const tasks = tasksByDate[date] ?? [];
+        const existing = wakeAlarms[date];
+        const pendingTask = existing && new Date(`${date}T${existing.time}`).getTime() > action.now
+          ? tasks.find((task) => task.id === existing.taskId && !task.completed)
+          : undefined;
+        const task: DemoTask = {
+          ...pendingTask,
+          id: pendingTask?.id ?? `wake-${date}-${action.now}`,
+          title: `Wake Up · ${action.timeLabel}`,
+          priority: 'high',
+          completed: false,
+          isAlarmTask: true,
+        };
+        tasksByDate[date] = pendingTask
+          ? tasks.map((entry) => entry.id === task.id ? task : entry)
+          : [...tasks, task];
+        wakeAlarms[date] = { time: action.time, taskId: task.id };
+      }
+      return { ...state, wakeAlarms, tasksByDate };
+    }
 
-      const nextModes =
-        state.dayModes[targetDate] === 'break'
-          ? { ...state.dayModes, [targetDate]: 'normal' as DayMode }
-          : state.dayModes;
-
+    case 'CANCEL_WAKE_ALARM': {
+      const alarm = state.wakeAlarms[action.date];
+      if (!alarm) return state;
+      const wakeAlarms = { ...state.wakeAlarms };
+      delete wakeAlarms[action.date];
       return {
         ...state,
-        alarmSolved: true,
-        dayModes: nextModes,
+        wakeAlarms,
         tasksByDate: {
           ...state.tasksByDate,
-          [targetDate]: updatedList,
+          [action.date]: (state.tasksByDate[action.date] ?? []).filter(
+            (task) => task.id !== alarm.taskId || task.completed
+          ),
         },
       };
     }

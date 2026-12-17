@@ -23,12 +23,11 @@ import { DayDetailModal } from '@/components/DayDetailModal';
 import { StretchTaskModal } from '@/components/StretchTaskModal';
 import { TaskEditorModal, TaskRepeatOption } from '@/components/TaskEditorModal';
 import { WakeAlarmModal } from '@/components/WakeAlarmModal';
-import { WakeChallengeOverlay } from '@/components/WakeChallengeOverlay';
+import { WakeAlarmRinging } from '@/components/WakeAlarmRinging';
 import { syncTodayWidget } from '@/widgets/widgetManager';
 import { DayfuleMenu } from '@/components/DayfuleMenu';
 import { listenForDailyReview, reconcileReminder, reminderSupported } from '@/utils/dailyReminder';
 import {
-  computeAlarmTriggerMillis,
   consumePendingNativeStop,
   getActiveNativeRingingAlarm,
   isNativeWakeAlarmAvailable,
@@ -40,6 +39,7 @@ import {
 } from '@/utils/wakeAlarmManager';
 import {
   addDaysToDateKey,
+  computeAlarmTriggerMillis,
   generateYearDays,
   calculateYearStats,
   getDateRangeWithWeekdays,
@@ -79,16 +79,7 @@ export default function IndexScreen() {
   const [quickAddTodayVisible, setQuickAddTodayVisible] = useState<boolean>(false);
   const [isWakeAlarmModalVisible, setIsWakeAlarmModalVisible] = useState<boolean>(false);
   const [dockCollapsed, setDockCollapsed] = useState<boolean>(false);
-  const [wakeChallenge, setWakeChallenge] = useState<{
-    visible: boolean;
-    stage: 'ringing' | 'challenge' | 'expired' | 'awake';
-    alarm: WakeAlarm | null;
-    error?: string;
-  }>({
-    visible: false,
-    stage: 'ringing',
-    alarm: null,
-  });
+  const [ringingAlarm, setRingingAlarm] = useState<WakeAlarm | null>(null);
 
   // Sync Today's tasks to the home screen widget
   const refreshTodayWidget = useCallback(async () => {
@@ -133,51 +124,24 @@ export default function IndexScreen() {
   }, [repo, selectedYear, refreshTodayWidget]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Start the SQLite load and show its loading state for the selected year.
     loadYearData();
   }, [loadYearData]);
 
   const openAlarmRinging = useCallback((alarm: WakeAlarm) => {
     void startAlarmSoundAndVibration(alarm.id, `Wake Up · ${alarm.time_hm}`);
-    setWakeChallenge({ visible: true, stage: 'ringing', alarm });
+    setRingingAlarm(alarm);
   }, []);
 
-  const syncWakeAlarmsAndChallenges = useCallback(async () => {
+  const syncWakeAlarms = useCallback(async () => {
     try {
       const pendingNative = await consumePendingNativeStop();
-      if (pendingNative) {
-        const started = await repo.startAlarmChallenge(
-          pendingNative.alarmId,
-          new Date(pendingNative.stoppedAtMillis).toISOString()
-        );
-        if (started) {
-          setWakeChallenge({
-            visible: true,
-            stage: started.status === 'missed' ? 'expired' : 'challenge',
-            alarm: started,
-          });
-        }
-      } else {
-        const activeRing = await getActiveNativeRingingAlarm();
-        if (activeRing) {
-          const alarm = (await repo.getWakeAlarmById(activeRing.alarmId)) ?? {
-            id: activeRing.alarmId,
-            date_str: getTodayKey(),
-            time_hm: `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`,
-            status: 'ringing',
-            created_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
-          };
-          setWakeChallenge({ visible: true, stage: 'ringing', alarm });
-        } else {
-          const activeChallenge = await repo.getPendingChallengeAlarm();
-          if (activeChallenge) {
-            setWakeChallenge((prev) =>
-              prev.visible && prev.alarm?.id === activeChallenge.id
-                ? prev
-                : { visible: true, stage: 'challenge', alarm: activeChallenge }
-            );
-          }
-        }
+      if (pendingNative) await repo.dismissWakeAlarm(pendingNative.alarmId);
+      const activeRing = await getActiveNativeRingingAlarm();
+      if (activeRing) {
+        setRingingAlarm(await repo.getWakeAlarmById(activeRing.alarmId));
+      } else if (pendingNative) {
+        setRingingAlarm((current) => current?.id === pendingNative.alarmId ? null : current);
       }
 
       const upcoming = await repo.getWakeAlarms(getTodayKey());
@@ -191,7 +155,7 @@ export default function IndexScreen() {
     const refresh = () => {
       setTodayKey(getTodayKey());
       void refreshTodayWidget();
-      void syncWakeAlarmsAndChallenges();
+      void syncWakeAlarms();
       if (reminderSupported) {
         void Promise.all([
           repo.getSetting('dailyReminder').then((s) => reconcileReminder(s === 'on', 'evening')),
@@ -214,22 +178,13 @@ export default function IndexScreen() {
       async (alarmId) => {
         const alarm = await repo.getWakeAlarmById(alarmId);
         if (alarm) {
-          setWakeChallenge({ visible: true, stage: 'ringing', alarm });
+          setRingingAlarm(alarm);
         }
       },
-      async (alarmId, stoppedAtMillis) => {
+      async (alarmId) => {
         await consumePendingNativeStop();
-        const started = await repo.startAlarmChallenge(
-          alarmId,
-          new Date(stoppedAtMillis).toISOString()
-        );
-        if (started) {
-          setWakeChallenge({
-            visible: true,
-            stage: started.status === 'missed' ? 'expired' : 'challenge',
-            alarm: started,
-          });
-        }
+        await repo.dismissWakeAlarm(alarmId);
+        setRingingAlarm((current) => current?.id === alarmId ? null : current);
       }
     );
     return () => {
@@ -238,7 +193,7 @@ export default function IndexScreen() {
       stopWakeListener?.();
       stopNativeEvents();
     };
-  }, [repo, refreshTodayWidget, syncWakeAlarmsAndChallenges, openAlarmRinging]);
+  }, [repo, refreshTodayWidget, syncWakeAlarms, openAlarmRinging]);
 
   // Foreground fallback timer for Expo Go / non-native testing while app stays open
   useEffect(() => {
@@ -283,6 +238,7 @@ export default function IndexScreen() {
   useEffect(() => {
     if (!pendingDate) return;
     const year = Number(pendingDate.slice(0, 4));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Switch to the year requested by a notification before opening its day.
     if (year !== selectedYear) { setSelectedYear(year); return; }
     if (loading) return;
     const day = days.find((entry) => entry.date_str === pendingDate);
@@ -291,6 +247,7 @@ export default function IndexScreen() {
   }, [pendingDate, selectedYear, days, loading]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Refresh the open day after the calendar loads its SQLite data.
     setSelectedDay((day) => day ? days.find((entry) => entry.date_str === day.date_str) ?? day : null);
   }, [days]);
 
@@ -553,76 +510,16 @@ export default function IndexScreen() {
         repo={repo}
         breakDays={breakDays}
         onAlarmsChanged={() => void loadYearData()}
-        onTriggerTestAlarm={(alarm) => openAlarmRinging(alarm)}
         onClose={() => setIsWakeAlarmModalVisible(false)}
       />
 
-      {/* Wake Up Ringing & 10-Min 5-Digit Math Challenge Overlay */}
-      <WakeChallengeOverlay
-        visible={wakeChallenge.visible}
-        stage={wakeChallenge.stage}
-        alarm={wakeChallenge.alarm}
-        errorText={wakeChallenge.error}
-        onTurnOffRinging={async () => {
+      <WakeAlarmRinging
+        alarm={ringingAlarm}
+        onStop={async () => {
+          if (!ringingAlarm) return;
           await stopAlarmSoundAndVibration();
-          await consumePendingNativeStop();
-          const current = wakeChallenge.alarm;
-          if (!current) return;
-          const started = await repo.startAlarmChallenge(current.id);
-          if (started) {
-            setWakeChallenge({
-              visible: true,
-              stage: started.status === 'missed' ? 'expired' : 'challenge',
-              alarm: started,
-            });
-          } else {
-            setWakeChallenge({ visible: false, stage: 'ringing', alarm: null });
-          }
-        }}
-        onSubmitAnswer={async (answer) => {
-          const current = wakeChallenge.alarm;
-          if (!current) return;
-          setWakeChallenge((prev) => ({ ...prev, error: undefined }));
-          const result = await repo.submitAlarmChallenge(current.id, answer);
-          if (result.expired) {
-            setWakeChallenge({
-              visible: true,
-              stage: 'expired',
-              alarm: result.alarm ?? current,
-            });
-            await loadYearData();
-            return;
-          }
-          if (!result.ok) {
-            setWakeChallenge((prev) => ({
-              ...prev,
-              alarm: result.alarm ?? prev.alarm,
-              error: 'Incorrect sum — check both 5-digit numbers and try again.',
-            }));
-            return;
-          }
-          setWakeChallenge({
-            visible: true,
-            stage: 'awake',
-            alarm: result.alarm ?? current,
-          });
-          await loadYearData();
-        }}
-        onExpireElapsed={async () => {
-          const current = wakeChallenge.alarm;
-          if (!current) return;
-          await repo.markExpiredAlarmChallenges();
-          const updated = await repo.getWakeAlarmById(current.id);
-          setWakeChallenge({
-            visible: true,
-            stage: 'expired',
-            alarm: updated ?? current,
-          });
-          await loadYearData();
-        }}
-        onDismiss={() => {
-          void stopAlarmSoundAndVibration();
-          setWakeChallenge({ visible: false, stage: 'ringing', alarm: null });
+          await repo.dismissWakeAlarm(ringingAlarm.id);
+          setRingingAlarm((current) => current?.id === ringingAlarm.id ? null : current);
         }}
       />
     </View>

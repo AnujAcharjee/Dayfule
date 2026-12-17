@@ -18,7 +18,9 @@ export function registerWidgets(): void {
   }
 
   try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- Register synchronously only when the Android widget module is available.
     const { registerWidgetTaskHandler } = require('react-native-android-widget');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- The handler also loads the Android widget module.
     const { widgetTaskHandler } = require('./widgetTaskHandler');
     registerWidgetTaskHandler(widgetTaskHandler);
   } catch (err) {
@@ -39,8 +41,10 @@ export async function syncTodayWidget(
   }
 
   try {
-    const { requestWidgetUpdate } = require('react-native-android-widget');
-    const { TodayWidget } = require('./TodayWidget');
+    const [{ requestWidgetUpdate }, { TodayWidget }] = await Promise.all([
+      import('react-native-android-widget'),
+      import('./TodayWidget'),
+    ]);
 
     const widgetTasks = tasks.map((t) => ({
       id: t.id,
@@ -73,7 +77,7 @@ export async function pinTodayWidget(): Promise<boolean> {
   }
 
   try {
-    const { requestPinWidget } = require('react-native-android-widget');
+    const { requestPinWidget } = await import('react-native-android-widget');
     await requestPinWidget({
       widgetName: 'TodayWidget',
     });

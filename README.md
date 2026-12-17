@@ -1,6 +1,6 @@
 # Dayfule
 
-A minimalist, 100% offline productivity and wake-up alarm mobile application built with **React Native (Expo SDK 58)** and **Expo Router** to plan daily todos, verify morning wake-ups, and track your entire year's progress in one unified view.
+A minimalist, 100% offline productivity and wake-up alarm mobile application built with **React Native (Expo SDK 58)** and **Expo Router** to plan daily todos, schedule wake-up alarms, and track your entire year's progress in one unified view.
 
 ---
 
@@ -25,10 +25,10 @@ A minimalist, 100% offline productivity and wake-up alarm mobile application bui
 - **Multi-Day Task Planner (`Plan`)**:
   - Schedule recurring tasks across **1 Week**, **M–F (Weekdays)**, **2 Weeks**, **30 Days**, or custom calendar ranges with weekday filters.
   - View active plans and bulk-remove upcoming uncompleted tasks without losing past history.
-- **Wake Up Alarm & 10-Min 5-Digit Math Check**:
+- **Wake Up Alarm**:
   - Schedule **1 alarm per day** (single day or **1 Week Ahead**), automatically creating a linked High-priority (`1.5×`) Wake Up task.
   - Rings offline using Android `AlarmManager.setAlarmClock` + foreground ringtone/vibration + lock-screen screen (with local notification fallback in Expo Go).
-  - Turning off the alarm starts a persisted 10-minute timer to sum two random 5-digit numbers (`10000`–`99999`)—solving it marks the wake task complete; timing out marks **Still Sleeping**.
+  - Check off the linked Wake Up task yourself from the day’s task list.
 - **Collapsible Side-Pull Bottom Dock**:
   - Floating **Plan**, **Today**, and **Wake Up Alarm** icon buttons with a thin blue right-edge side-pull toggle to shrink or expand them anytime.
 - **Offline Reminders & Year Review**:

@@ -69,7 +69,7 @@ export const RainbowCelebration: React.FC<RainbowCelebrationProps> = ({
       // Trigger haptics
       try {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } catch (e) {
+      } catch {
         // Haptics safe fallback
       }
 
@@ -126,7 +126,7 @@ export const RainbowCelebration: React.FC<RainbowCelebrationProps> = ({
       scaleAnim.setValue(0.7);
       opacityAnim.setValue(0);
     }
-  }, [visible]);
+  }, [visible, confettiList, opacityAnim, scaleAnim]);
 
   if (!visible) return null;
 

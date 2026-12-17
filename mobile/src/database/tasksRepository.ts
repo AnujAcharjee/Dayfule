@@ -1,6 +1,6 @@
 import { SQLiteDatabase } from 'expo-sqlite';
 import { Task, YearArchive, TaskPriority, TaskPlan, PlanSummary, WakeAlarm } from '@/types';
-import { formatDateKey, getTodayKey, parseDateKey } from '@/utils/dateUtils';
+import { computeAlarmTriggerMillis, formatDateKey, getTodayKey, parseDateKey } from '@/utils/dateUtils';
 
 function validateTaskFields(title: string, notes: string | null, priority: TaskPriority) {
   if (!title.trim() || title.trim().length > 200) throw new Error('Enter a title of 1–200 characters.');
@@ -30,15 +30,11 @@ export function formatTimeHmLabel(timeHm: string): string {
   return `${h12}:${String(minute).padStart(2, '0')} ${period}`;
 }
 
-function randomFiveDigit(): number {
-  return 10000 + Math.floor(Math.random() * 90000);
-}
+const LEGACY_WAKE_TASK_NOTE = 'Solve 5-digit math within 10 min after stopping alarm';
 
 function makeWakeTaskTitle(timeHm: string): string {
   return `Wake Up · ${formatTimeHmLabel(timeHm)}`;
 }
-
-const WAKE_TASK_NOTE = 'Solve 5-digit math within 10 min after stopping alarm';
 
 export interface TaskAggregationRow {
   date_str: string;
@@ -111,7 +107,11 @@ export class TasksRepository {
       `SELECT * FROM tasks WHERE date_str = ? ORDER BY completed ASC, created_at ASC`,
       [dateStr]
     );
-    return rows;
+    return rows.map((task) =>
+      task.title.startsWith('Wake Up · ') && task.notes === LEGACY_WAKE_TASK_NOTE
+        ? { ...task, notes: null }
+        : task
+    );
   }
 
   /**
@@ -625,19 +625,19 @@ export class TasksRepository {
     const uniqueDates = [...new Set(dateStrings)].sort();
     uniqueDates.forEach(validateDate);
 
-    const todayKey = getTodayKey();
     const archivedYears = new Set((await this.getArchivedYears()).map((y) => y.year));
     const skippedBreakDays: string[] = [];
     const skippedReadOnly: string[] = [];
     const savedAlarms: WakeAlarm[] = [];
 
     const taskTitle = makeWakeTaskTitle(timeHm);
-    const now = new Date().toISOString();
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
 
     await this.db.withTransactionAsync(async () => {
       for (const dateStr of uniqueDates) {
         const yearNum = Number(dateStr.slice(0, 4));
-        if (dateStr < todayKey || archivedYears.has(yearNum)) {
+        if (computeAlarmTriggerMillis(dateStr, timeHm) <= nowMs || archivedYears.has(yearNum)) {
           skippedReadOnly.push(dateStr);
           continue;
         }
@@ -651,7 +651,12 @@ export class TasksRepository {
           [dateStr]
         );
 
-        let taskId = existingAlarm?.task_id ?? null;
+        const isRescheduling = existingAlarm?.status === 'scheduled'
+          && computeAlarmTriggerMillis(dateStr, existingAlarm.time_hm) > nowMs;
+        const alarmId = isRescheduling
+          ? existingAlarm.id
+          : `alarm-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+        let taskId = isRescheduling ? existingAlarm.task_id ?? null : null;
         if (taskId) {
           const existingTask = await this.db.getFirstAsync<Pick<Task, 'id' | 'completed'>>(
             `SELECT id, completed FROM tasks WHERE id = ?`,
@@ -659,10 +664,10 @@ export class TasksRepository {
           );
           if (existingTask && existingTask.completed === 0) {
             await this.db.runAsync(
-              `UPDATE tasks SET title = ?, priority = 'high', notes = ?, updated_at = ? WHERE id = ?`,
-              [taskTitle, WAKE_TASK_NOTE, now, taskId]
+              `UPDATE tasks SET title = ?, priority = 'high', notes = CASE WHEN notes = ? THEN NULL ELSE notes END, updated_at = ? WHERE id = ?`,
+              [taskTitle, LEGACY_WAKE_TASK_NOTE, now, taskId]
             );
-          } else if (!existingTask) {
+          } else {
             taskId = null;
           }
         }
@@ -671,15 +676,16 @@ export class TasksRepository {
           taskId = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
           await this.db.runAsync(
             `INSERT INTO tasks (id, date_str, title, completed, completed_at, priority, notes, plan_id, created_at, updated_at)
-             VALUES (?, ?, ?, 0, NULL, 'high', ?, NULL, ?, ?)`,
-            [taskId, dateStr, taskTitle, WAKE_TASK_NOTE, now, now]
+             VALUES (?, ?, ?, 0, NULL, 'high', NULL, NULL, ?, ?)`,
+            [taskId, dateStr, taskTitle, now, now]
           );
         }
 
         if (existingAlarm) {
           await this.db.runAsync(
             `UPDATE wake_alarms
-             SET time_hm = ?,
+             SET id = ?,
+                 time_hm = ?,
                  task_id = ?,
                  status = 'scheduled',
                  challenge_num_a = NULL,
@@ -689,15 +695,14 @@ export class TasksRepository {
                  resolved_at = NULL,
                  updated_at = ?
              WHERE id = ?`,
-            [timeHm, taskId, now, existingAlarm.id]
+            [alarmId, timeHm, taskId, now, existingAlarm.id]
           );
           const updated = await this.db.getFirstAsync<WakeAlarm>(
             `SELECT * FROM wake_alarms WHERE id = ?`,
-            [existingAlarm.id]
+            [alarmId]
           );
           if (updated) savedAlarms.push(updated);
         } else {
-          const alarmId = `alarm-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
           await this.db.runAsync(
             `INSERT INTO wake_alarms (id, date_str, time_hm, task_id, status, challenge_num_a, challenge_num_b, challenge_expires_at, stopped_at, resolved_at, created_at, updated_at)
              VALUES (?, ?, ?, ?, 'scheduled', NULL, NULL, NULL, NULL, NULL, ?, ?)`,
@@ -717,7 +722,7 @@ export class TasksRepository {
 
   async getWakeAlarms(fromDateStr: string = getTodayKey()): Promise<WakeAlarm[]> {
     return this.db.getAllAsync<WakeAlarm>(
-      `SELECT * FROM wake_alarms WHERE date_str >= ? ORDER BY date_str ASC`,
+      `SELECT * FROM wake_alarms WHERE date_str >= ? AND status = 'scheduled' ORDER BY date_str ASC`,
       [fromDateStr]
     );
   }
@@ -735,134 +740,13 @@ export class TasksRepository {
     );
   }
 
-  async markExpiredAlarmChallenges(nowIso: string = new Date().toISOString()): Promise<number> {
-    const result = await this.db.runAsync(
-      `UPDATE wake_alarms
-       SET status = 'missed', resolved_at = ?, updated_at = ?
-       WHERE status = 'challenge'
-         AND challenge_expires_at IS NOT NULL
-         AND challenge_expires_at < ?`,
-      [nowIso, nowIso, nowIso]
-    );
-    return result.changes;
-  }
-
-  async getPendingChallengeAlarm(): Promise<WakeAlarm | null> {
-    const nowIso = new Date().toISOString();
-    await this.markExpiredAlarmChallenges(nowIso);
-    return (
-      (await this.db.getFirstAsync<WakeAlarm>(
-        `SELECT * FROM wake_alarms WHERE status = 'challenge' ORDER BY stopped_at DESC LIMIT 1`
-      )) ?? null
-    );
-  }
-
-  async startAlarmChallenge(alarmId: string, stoppedAtIso?: string): Promise<WakeAlarm | null> {
-    const alarm = await this.getWakeAlarmById(alarmId);
-    if (!alarm) return null;
-    if (alarm.status === 'awake' || alarm.status === 'missed') return alarm;
-    if (
-      alarm.status === 'challenge' &&
-      alarm.challenge_num_a != null &&
-      alarm.challenge_num_b != null &&
-      alarm.challenge_expires_at
-    ) {
-      return alarm;
-    }
-
-    const stoppedAt = stoppedAtIso || new Date().toISOString();
-    const expiresAt = new Date(Date.parse(stoppedAt) + 10 * 60 * 1000).toISOString();
-    const numA = randomFiveDigit();
-    const numB = randomFiveDigit();
+  async dismissWakeAlarm(alarmId: string): Promise<void> {
     const now = new Date().toISOString();
-
     await this.db.runAsync(
-      `UPDATE wake_alarms
-       SET status = 'challenge',
-           challenge_num_a = ?,
-           challenge_num_b = ?,
-           challenge_expires_at = ?,
-           stopped_at = ?,
-           updated_at = ?
-       WHERE id = ?`,
-      [numA, numB, expiresAt, stoppedAt, now, alarmId]
+      `UPDATE wake_alarms SET status = 'dismissed', stopped_at = ?, updated_at = ?
+       WHERE id = ? AND status IN ('scheduled', 'ringing')`,
+      [now, now, alarmId]
     );
-
-    return this.getWakeAlarmById(alarmId);
-  }
-
-  async submitAlarmChallenge(
-    alarmId: string,
-    answerNumber: number
-  ): Promise<{ ok: boolean; expired: boolean; alarm: WakeAlarm | null }> {
-    let outcome: { ok: boolean; expired: boolean; alarm: WakeAlarm | null } = {
-      ok: false,
-      expired: false,
-      alarm: null,
-    };
-
-    await this.db.withTransactionAsync(async () => {
-      const alarm = await this.db.getFirstAsync<WakeAlarm>(
-        `SELECT * FROM wake_alarms WHERE id = ?`,
-        [alarmId]
-      );
-      if (!alarm) {
-        outcome = { ok: false, expired: false, alarm: null };
-        return;
-      }
-
-      const nowIso = new Date().toISOString();
-      const nowMs = Date.now();
-      const expiresMs = alarm.challenge_expires_at ? Date.parse(alarm.challenge_expires_at) : 0;
-
-      if (alarm.status === 'missed' || (expiresMs > 0 && nowMs > expiresMs)) {
-        if (alarm.status !== 'missed') {
-          await this.db.runAsync(
-            `UPDATE wake_alarms SET status = 'missed', resolved_at = ?, updated_at = ? WHERE id = ?`,
-            [nowIso, nowIso, alarmId]
-          );
-        }
-        const updated = await this.db.getFirstAsync<WakeAlarm>(
-          `SELECT * FROM wake_alarms WHERE id = ?`,
-          [alarmId]
-        );
-        outcome = { ok: false, expired: true, alarm: updated ?? null };
-        return;
-      }
-
-      const expected = (alarm.challenge_num_a ?? 0) + (alarm.challenge_num_b ?? 0);
-      if (answerNumber !== expected) {
-        outcome = { ok: false, expired: false, alarm };
-        return;
-      }
-
-      await this.db.runAsync(
-        `UPDATE wake_alarms SET status = 'awake', resolved_at = ?, updated_at = ? WHERE id = ?`,
-        [nowIso, nowIso, alarmId]
-      );
-
-      if (alarm.task_id) {
-        const todayKey = getTodayKey();
-        await this.db.runAsync(
-          `UPDATE tasks
-           SET completed = 1, completed_at = ?, updated_at = ?
-           WHERE id = ?
-             AND date_str >= ?
-             AND NOT EXISTS (
-               SELECT 1 FROM year_archives WHERE year = CAST(substr(date_str, 1, 4) AS INTEGER)
-             )`,
-          [nowIso, nowIso, alarm.task_id, todayKey]
-        );
-      }
-
-      const updated = await this.db.getFirstAsync<WakeAlarm>(
-        `SELECT * FROM wake_alarms WHERE id = ?`,
-        [alarmId]
-      );
-      outcome = { ok: true, expired: false, alarm: updated ?? null };
-    });
-
-    return outcome;
   }
 
   async cancelWakeAlarm(dateStr: string): Promise<WakeAlarm | null> {

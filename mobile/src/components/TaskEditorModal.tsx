@@ -93,7 +93,9 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
     };
   }, []);
 
-  useEffect(() => {
+  const [previousOpen, setPreviousOpen] = useState<{ visible: boolean; task: typeof initialTask }>();
+  if (!previousOpen || visible !== previousOpen.visible || initialTask !== previousOpen.task) {
+    setPreviousOpen({ visible, task: initialTask });
     if (visible) {
       if (initialTask) {
         setTitle(initialTask.title);
@@ -112,7 +114,7 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
     } else {
       setKeyboardHeight(0);
     }
-  }, [visible, initialTask]);
+  }
 
   const handleSave = () => {
     if (!title.trim()) {

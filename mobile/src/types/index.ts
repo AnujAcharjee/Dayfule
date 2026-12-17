@@ -98,7 +98,7 @@ export interface ThemeColors {
   rainbow: readonly [string, string, ...string[]];
 }
 
-export type WakeAlarmStatus = 'scheduled' | 'ringing' | 'challenge' | 'awake' | 'missed';
+export type WakeAlarmStatus = 'scheduled' | 'ringing' | 'challenge' | 'awake' | 'missed' | 'dismissed';
 
 export interface WakeAlarm {
   id: string;
@@ -106,9 +106,6 @@ export interface WakeAlarm {
   time_hm: string; // HH:MM (24-hour local)
   task_id?: string | null;
   status: WakeAlarmStatus;
-  challenge_num_a?: number | null;
-  challenge_num_b?: number | null;
-  challenge_expires_at?: string | null;
   stopped_at?: string | null;
   resolved_at?: string | null;
   created_at: string;

@@ -46,8 +46,8 @@ export function PhoneAppDaySheet({
   const { state, dispatch } = useDemo();
   const isDark = state.demoTheme === 'dark';
   const activeDate = dateStr ?? state.selectedDate;
-  const isFrozen = activeDate < CAMPAIGN.demoDate;
   const tasks = state.tasksByDate[activeDate] ?? [];
+  const isFrozen = activeDate < CAMPAIGN.demoDate && !state.wakeAlarms[activeDate];
   const dayMode = state.dayModes[activeDate] ?? 'normal';
   const stats = calcDayStats(tasks, dayMode);
 

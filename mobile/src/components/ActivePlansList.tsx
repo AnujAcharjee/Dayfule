@@ -44,6 +44,7 @@ export const ActivePlansList: React.FC<ActivePlansListProps> = ({
   }, [repo]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Show the loading state while refreshing plans from SQLite.
     void loadPlans();
   }, [loadPlans, refreshTrigger]);
 

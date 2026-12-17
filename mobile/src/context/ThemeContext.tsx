@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { useColorScheme } from 'react-native';
 import { ThemeColors, ThemeMode } from '@/types';
 import { DARK_THEME, LIGHT_THEME } from '@/utils/colors';

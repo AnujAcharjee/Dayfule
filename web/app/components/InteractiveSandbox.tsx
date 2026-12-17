@@ -54,10 +54,10 @@ function InteractiveSandboxContent() {
       targetScreen: 'day',
     },
     {
-      id: 'solve-alarm',
-      label: 'Open the alarm clock and solve the sum shown on the phone',
+      id: 'schedule-alarm',
+      label: 'Schedule a wake-up alarm',
       hint: 'Tap the alarm icon',
-      autoCompleted: state.alarmSolved,
+      autoCompleted: Object.keys(state.wakeAlarms).length > 0,
       targetScreen: 'alarm',
     },
     {

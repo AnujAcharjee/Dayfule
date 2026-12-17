@@ -53,7 +53,7 @@ const CHAPTERS: ChapterDef[] = [
     num: '05 · Wake up alarm',
     title: 'Awake yet?',
     summary:
-      'Dayfule treats waking up as a High-priority task too. Set an alarm for any day, and solve a short math problem after dismissing the alarm.',
+      'Set an alarm and Dayfule adds a High-priority Wake Up task for that day. Check it off yourself when you’re up.',
     screen: 'alarm',
   },
   {
@@ -371,9 +371,8 @@ export function FeatureWalkthrough() {
       return (
         <div className="space-y-1.5 pt-2">
           <p className="text-sm text-[var(--text)]">
-            Solve the 5-digit sum shown on the phone.
+            Pick a date and time in the phone preview.
           </p>
-          <p className="text-xs text-[var(--muted)]">(Silent 10-minute example.)</p>
         </div>
       );
     }

@@ -18,6 +18,13 @@ export function parseDateKey(dateStr: string): Date {
   return new Date(y, m - 1, d);
 }
 
+export function computeAlarmTriggerMillis(dateStr: string, timeHm: string): number {
+  const [hh, mm] = timeHm.split(':').map(Number);
+  const d = parseDateKey(dateStr);
+  d.setHours(hh, mm, 0, 0);
+  return d.getTime();
+}
+
 /**
  * Returns today's date string YYYY-MM-DD
  */

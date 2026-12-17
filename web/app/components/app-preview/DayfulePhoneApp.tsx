@@ -459,7 +459,13 @@ export function DayfulePhoneApp({
                   <PhoneAppPlanner onClose={() => setScreen('calendar')} />
                 )}
                 {activeScreen === 'alarm' && (
-                  <PhoneAppAlarm onClose={() => setScreen('calendar')} />
+                  <PhoneAppAlarm
+                    onClose={() => setScreen('calendar')}
+                    onViewDay={(dateStr) => {
+                      dispatch({ type: 'SELECT_DATE', dateStr });
+                      setScreen('day');
+                    }}
+                  />
                 )}
               </div>
             </div>

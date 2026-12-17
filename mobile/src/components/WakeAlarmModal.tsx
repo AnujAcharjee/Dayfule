@@ -15,13 +15,12 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { WakeAlarm } from '@/types';
 import { TasksRepository, formatTimeHmLabel } from '@/database/tasksRepository';
 import { useTheme } from '@/context/ThemeContext';
-import { addDaysToDateKey, formatDateShort, getTodayKey } from '@/utils/dateUtils';
+import { addDaysToDateKey, computeAlarmTriggerMillis, formatDateKey, formatDateShort, getTodayKey } from '@/utils/dateUtils';
 import {
   areAlarmNotificationsEnabled,
   canScheduleExactAlarms,
   canUseFullScreenAlarms,
   cancelSystemAlarm,
-  computeAlarmTriggerMillis,
   isNativeWakeAlarmAvailable,
   openAlarmNotificationSettings,
   openExactAlarmSettings,
@@ -35,7 +34,6 @@ interface WakeAlarmModalProps {
   repo: TasksRepository;
   breakDays?: Set<string>;
   onAlarmsChanged: () => void;
-  onTriggerTestAlarm: (alarm: WakeAlarm) => void;
   onClose: () => void;
 }
 
@@ -57,7 +55,6 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
   repo,
   breakDays,
   onAlarmsChanged,
-  onTriggerTestAlarm,
   onClose,
 }) => {
   const { colors, mode } = useTheme();
@@ -66,7 +63,7 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
   const [scope, setScope] = useState<'single' | 'week'>('single');
   const [hour24, setHour24] = useState(6);
   const [minute, setMinute] = useState(30);
-  const [selectedDayOffset, setSelectedDayOffset] = useState(1); // 0 = today, 1 = tomorrow
+  const [chosenDate, setChosenDate] = useState<string | null>(null);
   const [alarms, setAlarms] = useState<WakeAlarm[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -76,7 +73,7 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [message, setMessage] = useState<{ text: string; isError?: boolean } | null>(null);
 
-  const todayKey = getTodayKey();
+  const todayKey = formatDateKey(new Date(nowMs));
   const timeHm = toTimeHm(hour24, minute);
   const isNative = isNativeWakeAlarmAvailable();
 
@@ -98,28 +95,39 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
     }
   }, [repo]);
 
+  const [previousVisible, setPreviousVisible] = useState(false);
+  if (visible !== previousVisible) {
+    setPreviousVisible(visible);
+    if (visible) {
+      setMessage(null);
+      setChosenDate(null);
+    }
+  }
+
   useEffect(() => {
     if (!visible) return;
-    setMessage(null);
-    const now = new Date();
-    setNowMs(now.getTime());
-    const todayTarget = new Date();
-    todayTarget.setHours(6, 30, 0, 0);
-    setSelectedDayOffset(todayTarget.getTime() > now.getTime() ? 0 : 1);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Sample the device clock as soon as the alarm sheet opens.
+    setNowMs(Date.now());
     void prepareWakeAlarmPermissions().then(() => loadData());
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void loadData();
+      if (state === 'active') {
+        setNowMs(Date.now());
+        void loadData();
+      }
     });
-    return () => sub.remove();
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
   }, [visible, loadData]);
 
   const upcomingDayChoices = useMemo(() => {
-    const items: { offset: number; dateStr: string; shortLabel: string; tag: string; isBreak: boolean }[] = [];
+    const items: { dateStr: string; shortLabel: string; tag: string; isBreak: boolean }[] = [];
     for (let i = 0; i < 7; i++) {
       const dateStr = addDaysToDateKey(todayKey, i);
-      const tag = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : formatDateShort(dateStr);
+      const tag = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : '';
       items.push({
-        offset: i,
         dateStr,
         shortLabel: formatDateShort(dateStr),
         tag,
@@ -134,16 +142,24 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
     return triggerToday > nowMs ? 0 : 1;
   }, [todayKey, timeHm, nowMs]);
 
+  const selectedDate = chosenDate && upcomingDayChoices.some((day) => day.dateStr === chosenDate)
+    ? chosenDate
+    : addDaysToDateKey(todayKey, weekStartOffset);
+
+  const upcomingAlarms = alarms.filter(
+    (alarm) => computeAlarmTriggerMillis(alarm.date_str, alarm.time_hm) > nowMs
+  );
+
   const targetDates = useMemo(() => {
     if (scope === 'single') {
-      return [addDaysToDateKey(todayKey, selectedDayOffset)];
+      return [selectedDate];
     }
     const list: string[] = [];
     for (let i = 0; i < 7; i++) {
       list.push(addDaysToDateKey(todayKey, weekStartOffset + i));
     }
     return list;
-  }, [scope, selectedDayOffset, todayKey, weekStartOffset]);
+  }, [scope, selectedDate, todayKey, weekStartOffset]);
 
   const stepHour = (delta: number) => {
     setHour24((h) => (h + delta + 24) % 24);
@@ -222,48 +238,10 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
     onAlarmsChanged();
   };
 
-  const handleTestNow = async () => {
-    if (saving) return;
-    setSaving(true);
-    try {
-      let targetDate = todayKey;
-      if (breakDays?.has(targetDate)) {
-        targetDate = addDaysToDateKey(todayKey, 1);
-      }
-      const existing = await repo.getWakeAlarmByDate(targetDate);
-      if (existing && existing.status === 'scheduled') {
-        onClose();
-        onTriggerTestAlarm(existing);
-        return;
-      }
-      const res = await repo.scheduleWakeAlarms([targetDate], timeHm);
-      if (res.alarms[0]) {
-        onAlarmsChanged();
-        onClose();
-        onTriggerTestAlarm(res.alarms[0]);
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
   const period = hour24 >= 12 ? 'PM' : 'AM';
   const saveButtonBg = mode === 'dark' ? '#272730' : '#18181B';
   const saveButtonBorder = mode === 'dark' ? '#383846' : '#18181B';
-
-  const statusBadge = (status: WakeAlarm['status']) => {
-    switch (status) {
-      case 'awake':
-        return { text: 'Awake', color: colors.text, bg: colors.surfaceHover };
-      case 'missed':
-        return { text: 'Still Sleeping', color: colors.textSecondary, bg: colors.surfaceHover };
-      case 'challenge':
-        return { text: 'Verify Now', color: colors.text, bg: colors.surfaceHover };
-      default:
-        return { text: 'High · 1.5x', color: colors.textSecondary, bg: colors.surfaceHover };
-    }
-  };
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -288,7 +266,7 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
                 <Text style={[styles.title, { color: colors.text }]}>Wake Up Alarm</Text>
               </View>
               <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-                1 alarm per day · High priority · 10-min 5-digit math check
+                1 alarm per day · High-priority task to check off
               </Text>
             </View>
             <TouchableOpacity
@@ -516,12 +494,12 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
                 contentContainerStyle={styles.dayChipRow}
               >
                 {upcomingDayChoices.map((day) => {
-                  const selected = day.offset === selectedDayOffset;
+                  const selected = day.dateStr === selectedDate;
                   return (
                     <TouchableOpacity
                       key={day.dateStr}
                       onPress={() => {
-                        setSelectedDayOffset(day.offset);
+                        setChosenDate(day.dateStr);
                         setMessage(null);
                       }}
                       style={[
@@ -539,11 +517,11 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
                           { color: colors.text },
                         ]}
                       >
-                        {day.tag}
+                        {day.tag || day.shortLabel}
                       </Text>
                       {day.isBreak ? (
                         <Text style={[styles.dayChipSub, { color: colors.textMuted }]}>Break</Text>
-                      ) : day.offset < 2 ? (
+                      ) : day.tag ? (
                         <Text style={[styles.dayChipSub, { color: colors.textMuted }]}>
                           {day.shortLabel}
                         </Text>
@@ -606,7 +584,7 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
               {loading && <ActivityIndicator size="small" color={colors.textMuted} />}
             </View>
 
-            {alarms.length === 0 ? (
+            {upcomingAlarms.length === 0 ? (
               <View
                 style={[
                   styles.emptyBox,
@@ -619,52 +597,43 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
               </View>
             ) : (
               <View style={styles.alarmList}>
-                {alarms.map((alarm) => {
-                  const badge = statusBadge(alarm.status);
-                  return (
-                    <View
-                      key={alarm.id}
-                      style={[
-                        styles.alarmRow,
-                        { backgroundColor: colors.card, borderColor: colors.cardBorder },
-                      ]}
-                    >
-                      <View style={styles.alarmInfo}>
-                        <Text style={[styles.alarmTime, { color: colors.text }]}>
-                          {formatTimeHmLabel(alarm.time_hm)}
-                        </Text>
-                        <Text style={[styles.alarmDate, { color: colors.textSecondary }]}>
-                          {alarm.date_str === todayKey ? 'Today' : formatDateShort(alarm.date_str)}
-                        </Text>
-                      </View>
-                      <View style={[styles.statusPill, { backgroundColor: badge.bg }]}>
-                        <Text style={[styles.statusText, { color: badge.color }]}>
-                          {badge.text}
-                        </Text>
-                      </View>
-                      <TouchableOpacity
-                        onPress={() => handleCancelAlarm(alarm)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        accessibilityLabel={`Delete alarm for ${alarm.date_str}`}
-                      >
-                        <MaterialCommunityIcons
-                          name="trash-can-outline"
-                          size={18}
-                          color={colors.textMuted}
-                        />
-                      </TouchableOpacity>
+                {upcomingAlarms.map((alarm) => (
+                  <View
+                    key={alarm.id}
+                    style={[
+                      styles.alarmRow,
+                      { backgroundColor: colors.card, borderColor: colors.cardBorder },
+                    ]}
+                  >
+                    <View style={styles.alarmInfo}>
+                      <Text style={[styles.alarmTime, { color: colors.text }]}>
+                        {formatTimeHmLabel(alarm.time_hm)}
+                      </Text>
+                      <Text style={[styles.alarmDate, { color: colors.textSecondary }]}>
+                        {alarm.date_str === todayKey ? 'Today' : formatDateShort(alarm.date_str)}
+                      </Text>
                     </View>
-                  );
-                })}
+                    <View style={[styles.statusPill, { backgroundColor: colors.surfaceHover }]}>
+                      <Text style={[styles.statusText, { color: colors.textSecondary }]}>
+                        High · 1.5×
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => handleCancelAlarm(alarm)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityLabel={`Delete alarm for ${alarm.date_str}`}
+                    >
+                      <MaterialCommunityIcons
+                        name="trash-can-outline"
+                        size={18}
+                        color={colors.textMuted}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                ))}
               </View>
             )}
 
-            <TouchableOpacity onPress={handleTestNow} style={styles.testBtn}>
-              <MaterialCommunityIcons name="bell-ring-outline" size={14} color={colors.textMuted} />
-              <Text style={[styles.testBtnText, { color: colors.textMuted }]}>
-                Test ringing & 10-min math challenge now
-              </Text>
-            </TouchableOpacity>
           </ScrollView>
         </View>
       </View>
@@ -925,16 +894,5 @@ const styles = StyleSheet.create({
   statusText: {
     fontSize: 11,
     fontWeight: '600',
-  },
-  testBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    marginTop: 4,
-  },
-  testBtnText: {
-    fontSize: 12,
   },
 });

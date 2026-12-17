@@ -200,7 +200,7 @@ class WakeAlarmService : Service() {
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setSmallIcon(applicationInfo.icon)
       .setContentTitle("Wake Up Alarm")
-      .setContentText("$label · Tap to turn off & solve 5-digit sum")
+      .setContentText("$label · Tap to turn off the alarm")
       .setCategory(NotificationCompat.CATEGORY_ALARM)
       .setPriority(NotificationCompat.PRIORITY_MAX)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -208,7 +208,7 @@ class WakeAlarmService : Service() {
       .setAutoCancel(false)
       .setContentIntent(fullScreenPending)
       .setFullScreenIntent(fullScreenPending, true)
-      .addAction(0, "Turn Off & Solve Math", stopAndOpenAppPending)
+      .addAction(0, "Turn Off Alarm", stopAndOpenAppPending)
       .build()
   }
 

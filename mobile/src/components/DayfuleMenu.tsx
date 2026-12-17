@@ -83,6 +83,7 @@ export function DayfuleMenu({
   }, [repo]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- State updates follow the asynchronous settings read.
     void loadSummaryMeta();
   }, [loadSummaryMeta]);
 

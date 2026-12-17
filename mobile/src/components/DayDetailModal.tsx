@@ -65,37 +65,40 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   const [isBreakDay, setIsBreakDay] = useState(day?.isBreakDay || false);
   const [isExamDay, setIsExamDay] = useState(day?.isExamDay || false);
 
-  // Sync break & exam day state when day changes
   useEffect(() => {
     if (!deletedTask) return;
     const timer = setTimeout(() => setDeletedTask(null), 8000);
     return () => clearTimeout(timer);
   }, [deletedTask]);
 
-  useEffect(() => {
-    if (day) {
-      setIsBreakDay(day.isBreakDay);
-      setIsExamDay(day.isExamDay);
-    }
-  }, [day?.isBreakDay, day?.isExamDay]);
+  const date = day?.date_str;
+  const breakDay = day?.isBreakDay ?? false;
+  const examDay = day?.isExamDay ?? false;
+  const [previousDay, setPreviousDay] = useState({ date, breakDay, examDay });
+  if (date !== previousDay.date || breakDay !== previousDay.breakDay || examDay !== previousDay.examDay) {
+    setPreviousDay({ date, breakDay, examDay });
+    setIsBreakDay(breakDay);
+    setIsExamDay(examDay);
+  }
 
   // Load tasks for this day
   const loadTasks = useCallback(async () => {
-    if (!day) return;
+    if (!date) return;
     setLoading(true);
     try {
-      const list = await repo.getTasksByDate(day.date_str);
+      const list = await repo.getTasksByDate(date);
       setTasks(list);
     } catch (err) {
       console.error('Failed to load tasks', err);
     } finally {
       setLoading(false);
     }
-  }, [day?.date_str, repo]);
+  }, [date, repo]);
 
   useEffect(() => {
     if (visible && day) {
-      loadTasks();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Load this day from SQLite and show its loading state.
+      void loadTasks();
     }
   }, [visible, day, loadTasks]);
 

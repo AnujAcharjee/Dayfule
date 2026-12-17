@@ -58,7 +58,7 @@ export const metadata: Metadata = {
     'offline habit tracker',
     'Android productivity app',
     'year progress tracker',
-    'wake up alarm math',
+    'wake up alarm',
   ],
   authors: [{ name: 'Anuj Acharjee', url: 'https://dayfule.anujacharjee.com' }],
   creator: 'Anuj Acharjee',

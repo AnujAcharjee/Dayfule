@@ -136,6 +136,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
   useEffect(() => {
     if (visible) {
       const currentToday = getTodayKey();
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset the planner draft using the device date on open.
       setActiveTab(initialTab);
       setStartDate(currentToday);
       setEndDate(addDaysToDateKey(currentToday, 6));

@@ -31,13 +31,11 @@ Dayfule is a 100% offline, privacy-first daily productivity and year-tracking mo
 
 ---
 
-## 4. Wake Up Alarm & 10-Minute 5-Digit Math Check
+## 4. Wake Up Alarm
 - **Strictly 1 Alarm Per Day**: Schedule one wake-up alarm per calendar day (either **One Day** or **1 Week Ahead** for 7 days) using a minimal time stepper and morning presets (`5:30 AM`, `6:00 AM`, `6:30 AM`, `7:00 AM`).
 - **Auto High-Priority Task**: Every scheduled alarm automatically creates and links a High-priority (`1.5×`) task (`Wake Up · h:mm AM/PM`). Break Days are skipped automatically.
 - **Offline Native Android Alarm**: Uses a local Kotlin Expo module (`AlarmManager.setAlarmClock`, foreground `WakeAlarmService` playing the device's default alarm ringtone + vibration, full-screen lock-screen `WakeAlarmActivity`, and `WakeBootReceiver` reboot restoration), with local notification + in-app fallback in Expo Go.
-- **10-Minute 5-Digit Verification**: Turning off the alarm starts a persisted 10-minute `MM:SS` countdown in SQLite asking for the sum of two random 5-digit numbers (`10000`–`99999`).
-  - **Solved within 10 minutes**: Marks alarm **Awake** and automatically completes the linked High-priority task.
-  - **10 minutes expire**: Marks alarm **Still Sleeping** (`missed`) and leaves the linked task incomplete.
+- **Manual completion**: Check off the Wake Up task from the day’s task list. The alarm list shows upcoming alarms.
 
 ---
 
