@@ -1,16 +1,15 @@
 import type { MetadataRoute } from 'next';
+import { SITE_URL } from './site';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: 'https://dayfule.anujacharjee.com/',
-      lastModified: new Date(),
+      url: `${SITE_URL}/`,
       changeFrequency: 'weekly',
       priority: 1,
     },
     {
-      url: 'https://dayfule.anujacharjee.com/copyright',
-      lastModified: new Date(),
+      url: `${SITE_URL}/copyright`,
       changeFrequency: 'yearly',
       priority: 0.3,
     },

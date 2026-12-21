@@ -1,7 +1,27 @@
 import React from 'react';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
+
+export const metadata: Metadata = {
+  title: 'Copyright & License',
+  description: 'Copyright, personal-use license, and privacy information for the Dayfule Android app.',
+  alternates: { canonical: '/copyright' },
+  openGraph: {
+    title: 'Dayfule Copyright & License',
+    description: 'Copyright, personal-use license, and privacy information for Dayfule.',
+    url: '/copyright',
+    siteName: 'Dayfule',
+    images: [{ url: '/icon.png', width: 1024, height: 1024, alt: 'Dayfule app icon' }],
+  },
+  twitter: {
+    card: 'summary',
+    title: 'Dayfule Copyright & License',
+    description: 'Copyright, personal-use license, and privacy information for Dayfule.',
+    images: ['/icon.png'],
+  },
+};
 
 export default function CopyrightPage() {
   return (

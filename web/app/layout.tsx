@@ -3,6 +3,7 @@ import localFont from 'next/font/local';
 import './globals.css';
 import { DemoProvider } from './state/demoStore';
 import { WebThemeProvider } from './state/webTheme';
+import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from './site';
 
 const barlowCondensed = localFont({
   src: '../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2',
@@ -48,10 +49,12 @@ const ibmPlexMono = localFont({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://dayfule.anujacharjee.com'),
-  title: 'Dayfule | What Happens After Week One?',
-  description:
-    'Plan your days, track your progress across the year, and keep your data on your phone. Offline Android daily planner & wake-up alarm.',
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: SITE_TITLE,
+    template: '%s | Dayfule',
+  },
+  description: SITE_DESCRIPTION,
   keywords: [
     'Dayfule',
     'daily planner',
@@ -60,7 +63,7 @@ export const metadata: Metadata = {
     'year progress tracker',
     'wake up alarm',
   ],
-  authors: [{ name: 'Anuj Acharjee', url: 'https://dayfule.anujacharjee.com' }],
+  authors: [{ name: 'Anuj Acharjee' }],
   creator: 'Anuj Acharjee',
   alternates: {
     canonical: '/',
@@ -69,25 +72,19 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
-  icons: {
-    icon: '/icon.png',
-    apple: '/icon.png',
-  },
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://dayfule.anujacharjee.com',
+    url: SITE_URL,
     siteName: 'Dayfule',
-    title: 'Dayfule | Daily Planner & Year Progress',
-    description:
-      'Plan your days, track your progress across the year, and keep your data on your phone.',
-    images: ['/icon.png'],
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: [{ url: '/icon.png', width: 1024, height: 1024, alt: 'Dayfule app icon' }],
   },
   twitter: {
-    card: 'summary_large_image',
-    title: 'Dayfule | Daily Planner & Year Progress',
-    description:
-      'Plan your days, track your progress across the year, and keep your data on your phone.',
+    card: 'summary',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     images: ['/icon.png'],
   },
 };

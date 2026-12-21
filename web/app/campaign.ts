@@ -13,7 +13,7 @@ export const CAMPAIGN = {
   demoDateDisplay: 'Friday, January 8, 2027',
   monthLabel: 'January 2027',
   alarmTime: '06:30',
-  apkUrl: 'https://expo.dev/artifacts/eas/_Aig6OMzrIOI6uVw5FdYQoXdhUenI5K9RClmHEqWoi0.apk',
+  apkUrl: 'https://github.com/AnujAcharjee/Dayfule/releases/download/v1.0.0/dayfule.apk',
   githubUrl: 'https://github.com/AnujAcharjee/Dayfule',
   releasesUrl: 'https://github.com/AnujAcharjee/Dayfule/releases',
 } as const;

@@ -39,8 +39,7 @@ export function ApkDownloadButton({ children, className }: { children: ReactNode
           </button>
           <a
             href={CAMPAIGN.apkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+            download="dayfule.apk"
             onClick={() => dialog.current?.close()}
             className="touch-target inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-sm font-bold text-[var(--accent-fg)] hover:opacity-90"
           >
