@@ -10,6 +10,7 @@ export interface Task {
   notes?: string | null;
   plan_id?: string | null;
   is_calendar_import?: number;
+  is_alarm_task?: number;
   created_at: string;
   updated_at: string;
 }
@@ -93,6 +94,9 @@ export interface ThemeColors {
   textSecondary: string;
   textMuted: string;
   accent: string;
+  teal: string;
+  violet: string;
+  danger: string;
   frozenText: string;
   frozenBg: string;
   frozenBorder: string;
@@ -103,7 +107,8 @@ export type WakeAlarmStatus = 'scheduled' | 'ringing' | 'challenge' | 'awake' | 
 
 export interface WakeAlarm {
   id: string;
-  date_str: string; // YYYY-MM-DD (1 alarm per day)
+  date_str: string;
+  priority?: TaskPriority;
   time_hm: string; // HH:MM (24-hour local)
   task_id?: string | null;
   status: WakeAlarmStatus;

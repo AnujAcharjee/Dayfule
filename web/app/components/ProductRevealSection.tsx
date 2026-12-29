@@ -1,223 +1,294 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { ArrowDownToLine, ArrowRight, Check } from 'lucide-react';
+import { ArrowDownToLine, LayoutGrid, LockKeyhole, Smartphone } from 'lucide-react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useDemo } from '../state/demoStore';
 import { ApkDownloadButton } from './ApkDownloadButton';
 import { ProgressRingSvg } from './app-preview/ProgressRingSvg';
 
-const SAMPLE_TURNAROUND_TASKS = [
-  {
-    id: 'wake',
-    title: 'Wake Up · 6:30 AM',
-    detail: '5-digit math check verified',
-    weight: 'High 1.5×',
-    borderColor: '#AF52DE',
-  },
-  {
-    id: 'goal',
-    title: 'Your daily resolution step',
-    detail: 'Scheduled automatically via Planner',
-    weight: 'Mid 1×',
-    borderColor: '#FF9500',
-  },
-  {
-    id: 'light',
-    title: 'Clear afternoon priorities',
-    detail: 'Counts even on busy days',
-    weight: 'Low 0.5×',
-    borderColor: '#00C7BE',
-  },
-] as const;
+const WEEK_DAYS = [
+  { day: 1, weekday: 'Fri', dateLabel: 'Jan 1' },
+  { day: 2, weekday: 'Sat', dateLabel: 'Jan 2' },
+  { day: 3, weekday: 'Sun', dateLabel: 'Jan 3' },
+  { day: 4, weekday: 'Mon', dateLabel: 'Jan 4' },
+  { day: 5, weekday: 'Tue', dateLabel: 'Jan 5' },
+  { day: 6, weekday: 'Wed', dateLabel: 'Jan 6' },
+  { day: 7, weekday: 'Thu', dateLabel: 'Jan 7' },
+];
 
 export function ProductRevealSection() {
   const { selectedResolution, state } = useDemo();
   const isDark = state.demoTheme === 'dark';
   const containerRef = useRef<HTMLElement>(null);
+  const weekBlockRef = useRef<HTMLDivElement>(null);
+  const revealBlockRef = useRef<HTMLDivElement>(null);
   const showcaseRef = useRef<HTMLDivElement>(null);
-  const loopsRef = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
     const el = containerRef.current;
+    const weekBlock = weekBlockRef.current;
+    const revealBlock = revealBlockRef.current;
     const showcase = showcaseRef.current;
-    const loops = loopsRef.current;
-    if (!el || !showcase) return;
+    if (!el || !weekBlock || !revealBlock || !showcase) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     gsap.registerPlugin(ScrollTrigger);
-    const mm = gsap.matchMedia();
-    mm.add('(min-width: 1024px) and (min-height: 620px)', () => {
-      const ctx = gsap.context(() => {
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: el,
-            start: 'top 78%',
-            end: 'center center',
-            scrub: 0.6,
-          },
-        });
 
-        tl.fromTo(
+    const ctx = gsap.context(() => {
+      // Top part: 8-day first week scroll animation across all screen sizes
+      const earlyCards = gsap.utils.toArray<HTMLElement>('[data-week-card="early"]');
+      const earlyRings = gsap.utils.toArray<HTMLElement>('[data-week-ring="early"]');
+      const day8Card = weekBlock.querySelector<HTMLElement>('[data-week-card="eighth"]');
+      const caption = weekBlock.querySelector<HTMLElement>('[data-week-caption]');
+
+      gsap.set(earlyCards, { opacity: 0.25, y: 16 });
+      gsap.set(earlyRings, { scale: 0.72, opacity: 0.4 });
+      if (day8Card) gsap.set(day8Card, { scale: 0.96 });
+      if (caption) gsap.set(caption, { opacity: 0.45, y: 10 });
+
+      const weekTl = gsap.timeline({
+        scrollTrigger: {
+          trigger: weekBlock,
+          start: 'top 82%',
+          end: 'bottom 45%',
+          scrub: 0.6,
+        },
+      });
+
+      weekTl
+        .to(earlyCards, {
+          opacity: 1,
+          y: 0,
+          stagger: 0.08,
+          duration: 0.5,
+          ease: 'power2.out',
+        })
+        .to(
+          earlyRings,
+          {
+            scale: 1,
+            opacity: 1,
+            stagger: 0.08,
+            duration: 0.5,
+            ease: 'power2.out',
+          },
+          '<'
+        )
+        .to(
+          earlyCards,
+          {
+            opacity: 0.65,
+            scale: 0.97,
+            duration: 0.45,
+            ease: 'power1.inOut',
+          },
+          '+=0.1'
+        )
+        .to(
+          day8Card,
+          {
+            scale: 1.03,
+            duration: 0.45,
+            ease: 'power2.out',
+          },
+          '<'
+        )
+        .to(
+          caption,
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.35,
+          },
+          '<'
+        );
+
+      // Bring the completed goal into view on desktop.
+      const revealTl = gsap.timeline({
+        scrollTrigger: {
+          trigger: revealBlock,
+          start: 'top 80%',
+          end: 'center center',
+          scrub: 0.6,
+        },
+      });
+
+      if (window.innerWidth >= 1024) {
+        revealTl.fromTo(
           showcase,
           { x: -48, y: 20, opacity: 0.65 },
           { x: 0, y: 0, opacity: 1, ease: 'power2.out' },
           0
         );
+      }
+    }, containerRef);
 
-        if (loops) {
-          tl.fromTo(
-            loops,
-            { scale: 0.82, rotate: -14, opacity: 0.5 },
-            { scale: 1, rotate: 0, opacity: 0.9, ease: 'power2.out' },
-            0
-          );
-        }
-      }, containerRef);
-
-      return () => ctx.revert();
-    });
-
-    return () => mm.revert();
+    return () => ctx.revert();
   }, []);
 
   return (
-    <section ref={containerRef} className="border-b border-[var(--rule)] overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-20 lg:py-28">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-12 lg:gap-14 items-center">
-          {/* Left: Oversized "8" Calendar Motif + Direct Features/Download CTAs */}
-          <div className="lg:col-span-6 relative">
-            <div className="border border-[var(--rule)] bg-[var(--surface)] p-5 sm:p-10 relative">
-              <div className="flex items-center justify-between font-mono-date text-[11px] sm:text-xs text-[var(--muted)] border-b border-[var(--rule)] pb-2.5 sm:pb-3">
-                <span>With Dayfule</span>
-                <span className="truncate max-w-[60%] text-right">
-                  Goal : {selectedResolution.title}
+    <section
+      id="first-week"
+      ref={containerRef}
+      className="border-b border-[var(--rule)] overflow-hidden"
+    >
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-10 sm:py-16 lg:py-24 space-y-10 sm:space-y-14 lg:space-y-16">
+        {/* Top Part (formerly Section 2): First Week 8-Day Strip */}
+        <div ref={weekBlockRef} className="space-y-5 sm:space-y-7">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 sm:gap-4 pb-3.5 sm:pb-5">
+            <p className="font-serif-italic text-xl sm:text-3xl lg:text-4xl leading-tight">
+              &ldquo;The first week feels easy. Then life happens.&rdquo;
+            </p>
+          </div>
+
+          {/* Unified 8-Day Single-Line Row (Compact on mobile, expanded on sm/lg) */}
+          <div className="grid grid-cols-8 border-t border-l border-[var(--rule)]">
+            {WEEK_DAYS.map((item) => (
+              <div
+                key={item.day}
+                data-week-card="early"
+                className="border-r border-b border-[var(--rule)] bg-[var(--page-bg)] p-1 sm:p-3 lg:p-4 flex flex-col justify-between min-h-[82px] sm:min-h-[140px] lg:min-h-[168px] min-w-0"
+              >
+                <div className="flex items-center justify-center sm:justify-between font-mono-date text-[8px] sm:text-[11px] lg:text-xs text-[var(--muted)] tracking-tighter sm:tracking-normal">
+                  <span className="hidden sm:inline">{item.weekday}</span>
+                  <span className="sm:hidden">J{item.day}</span>
+                  <span className="hidden sm:inline">{item.dateLabel}</span>
+                </div>
+
+                <div data-week-ring="early" className="my-1 sm:my-3 flex items-center justify-center">
+                  <span className="sm:hidden">
+                    <ProgressRingSvg size={22} progress={1} isDark={isDark} showCenterContent={true} />
+                  </span>
+                  <span className="hidden sm:inline-flex">
+                    <ProgressRingSvg size={42} progress={1} isDark={isDark} showCenterContent={true} />
+                  </span>
+                </div>
+
+                <div className="text-center sm:text-left min-w-0">
+                  <div className="text-[8px] sm:text-xs lg:text-sm font-bold leading-tight">
+                    <span className="sm:hidden">100%</span>
+                    <span className="hidden sm:inline">Done</span>
+                  </div>
+                  <div className="hidden sm:block text-[11px] lg:text-xs text-[var(--muted)] truncate">
+                    {selectedResolution.title}
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {/* Day 8 Focus Card */}
+            <div
+              data-week-card="eighth"
+              className="border-r border-b border-[var(--rule)] bg-[var(--surface)] p-1 sm:p-3 lg:p-4 flex flex-col justify-between min-h-[82px] sm:min-h-[140px] lg:min-h-[168px] min-w-0 outline outline-2 outline-[var(--accent)] -outline-offset-2"
+            >
+              <div className="flex items-center justify-center sm:justify-between font-mono-date text-[8px] sm:text-[11px] lg:text-xs tracking-tighter sm:tracking-normal">
+                <span className="hidden sm:inline font-bold text-[var(--accent)]">Fri</span>
+                <span className="sm:hidden font-bold text-[var(--accent)]">J8</span>
+                <span className="hidden sm:inline font-bold text-[var(--accent)]">Jan 8</span>
+              </div>
+
+              <div className="my-1 sm:my-3 flex items-center justify-center">
+                <span className="sm:hidden">
+                  <ProgressRingSvg
+                    size={24}
+                    progress={0}
+                    dayNumber={8}
+                    isToday={true}
+                    isDark={isDark}
+                    showCenterContent={true}
+                  />
+                </span>
+                <span className="hidden sm:inline-flex">
+                  <ProgressRingSvg
+                    size={44}
+                    progress={0}
+                    dayNumber={8}
+                    isToday={true}
+                    isDark={isDark}
+                    showCenterContent={true}
+                  />
                 </span>
               </div>
 
-              <div className="relative flex items-center justify-center py-3 sm:py-8">
-                <span
-                  aria-hidden="true"
-                  className="font-display text-[7.5rem] sm:text-[15.5rem] leading-[0.8] select-none text-[var(--text)]"
-                >
-                  8
-                </span>
-                <svg
-                  ref={loopsRef}
-                  viewBox="0 0 120 200"
-                  aria-hidden="true"
-                  className="hidden sm:block absolute w-36 sm:w-44 h-auto pointer-events-none opacity-85"
-                >
-                  <circle
-                    cx="60"
-                    cy="62"
-                    r="38"
-                    fill="none"
-                    stroke="var(--accent)"
-                    strokeWidth="2.5"
-                    strokeDasharray="175 64"
-                  />
-                  <circle
-                    cx="60"
-                    cy="138"
-                    r="44"
-                    fill="none"
-                    stroke="var(--accent)"
-                    strokeWidth="2.5"
-                    strokeDasharray="210 66"
-                  />
-                </svg>
-              </div>
-
-              <div className="border-t border-[var(--rule)] pt-5 space-y-3">
-                <h2 className="font-display text-3xl sm:text-4xl uppercase leading-none">
-                  Turn big goals into today&apos;s tasks.
-                </h2>
-                <p className="text-sm sm:text-base text-[var(--muted)] leading-relaxed">
-                  Dayfule breaks big resolutions into weighted daily tasks so tough mornings still
-                  build your year.
-                </p>
-
-                <div className="pt-2 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
-                  <a
-                    href="#features"
-                    className="touch-target px-5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity shadow-[0_8px_20px_-6px_rgba(233,83,22,0.45)]"
-                  >
-                    <span>Explore features</span>
-                    <ArrowRight size={15} aria-hidden="true" />
-                  </a>
-                  <ApkDownloadButton className="touch-target px-5 rounded-lg border border-[var(--text)] text-[var(--text)] font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:bg-[var(--text)] hover:text-[var(--page-bg)] transition-colors shadow-sm">
-                    <ArrowDownToLine size={15} aria-hidden="true" />
-                    <span>Download for Android</span>
-                  </ApkDownloadButton>
+              <div className="text-center sm:text-left min-w-0">
+                <div className="text-[8px] sm:text-xs lg:text-sm font-bold text-[var(--accent)] leading-tight">
+                  <span className="sm:hidden">0%</span>
+                  <span className="hidden sm:inline">0% completed</span>
+                </div>
+                <div className="hidden sm:block text-[11px] lg:text-xs text-[var(--muted)] truncate">
+                  {selectedResolution.title}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Right: Static Product Turnaround Card pointing to Features or Download (desktop only) */}
-          <div ref={showcaseRef} className="hidden lg:block lg:col-span-6 min-w-0">
-            <div className="rounded-2xl border border-[var(--rule)] bg-[var(--surface)]/75 p-5 sm:p-7 space-y-5 shadow-sm">
-              <div className="flex items-center justify-between gap-4 border-b border-[var(--rule)] pb-4">
-                <div className="space-y-1 min-w-0">
-                  <div className="font-mono-date text-xs font-bold text-[#10B981]">
-                    100% done · Streak saved
-                  </div>
-                  <h3 className="text-xl sm:text-2xl font-bold leading-snug">
-                    Win today, keep your year moving
-                  </h3>
+          <p className="text-base sm:text-xl leading-snug text-[var(--muted)] max-w-2xl border-l-2 border-[var(--accent)] pl-3.5 sm:pl-4">
+            Dayfule helps you plan each day and see your progress across the year.
+          </p>
+        </div>
+
+        <div ref={revealBlockRef} className="border-t border-[var(--rule)] pt-7 sm:pt-9">
+          <div ref={showcaseRef} className="mb-4 flex items-center justify-between gap-3 text-sm">
+            <span className="text-[var(--muted)]">With Dayfule</span>
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <span className="shrink-0" aria-hidden="true">
+                <ProgressRingSvg size={24} progress={1} isDark={isDark} />
+              </span>
+              <span>Read 10 pages</span>
+            </span>
+          </div>
+
+          <div className="flex w-full min-w-0 flex-col border border-[var(--rule)] bg-[var(--surface)] p-5 sm:p-7">
+            <div className="flex flex-1 flex-col justify-center gap-4 py-2 lg:py-5">
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl uppercase leading-[0.94]">
+                Turn big goals into today&apos;s tasks.
+              </h2>
+              <p className="max-w-2xl lg:max-w-none text-sm sm:text-base text-[var(--muted)] leading-relaxed">
+                Dayfule breaks big resolutions into weighted daily tasks so tough mornings still
+                build your year.
+              </p>
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
+                <ApkDownloadButton className="touch-target px-5 rounded-lg border border-[var(--text)] text-[var(--text)] font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:bg-[var(--text)] hover:text-[var(--page-bg)] transition-colors shadow-sm">
+                  <ArrowDownToLine size={15} aria-hidden="true" />
+                  <span>Download for Android</span>
+                </ApkDownloadButton>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6 border-t border-[var(--rule)] pt-4">
+              <div className="flex items-center gap-3">
+                <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--rule)] text-[var(--accent)]">
+                  <LockKeyhole size={17} aria-hidden="true" />
                 </div>
-                <div className="flex flex-col items-center shrink-0">
-                  <ProgressRingSvg
-                    size={48}
-                    progress={1}
-                    isDark={isDark}
-                    showCenterContent={true}
-                  />
-                  <span className="font-mono-date text-[10px] font-bold text-[#10B981] mt-1">
-                    100%
-                  </span>
+                <div>
+                  <p className="text-sm font-semibold">Your data stays on your phone.</p>
+                  <p className="text-xs text-[var(--muted)]">Fully offline. No sign-in or tracking.</p>
                 </div>
               </div>
-
-              <ul className="space-y-2.5">
-                {SAMPLE_TURNAROUND_TASKS.map((item, idx) => (
-                  <li
-                    key={item.id}
-                    style={{ borderLeftColor: item.borderColor }}
-                    className="flex items-center gap-3 rounded-xl border border-l-4 border-[var(--rule)] bg-[var(--page-bg)] px-3.5 py-3"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="grid size-5 shrink-0 place-items-center rounded-full bg-[#10B981] text-white"
-                    >
-                      <Check size={12} strokeWidth={3} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold text-[var(--text)] truncate">
-                        {idx === 1 ? selectedResolution.title : item.title}
-                      </div>
-                      <div className="text-xs text-[var(--muted)]">{item.detail}</div>
-                    </div>
-                    <span className="shrink-0 rounded border border-[var(--rule)] px-2 py-0.5 font-mono-date text-[11px] font-semibold text-[var(--muted)]">
-                      {item.weight}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="border-t border-[var(--rule)] pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <span className="text-xs text-[var(--muted)]">
-                  Ready to see every tool inside Dayfule?
+              <a
+                href="#features"
+                className="touch-target group flex w-fit items-center gap-3 text-sm font-semibold hover:text-[var(--accent)] shrink-0"
+              >
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--rule)] text-[var(--accent)] group-hover:border-[var(--accent)]">
+                  <LayoutGrid size={17} aria-hidden="true" />
                 </span>
-                <a
-                  href="#features"
-                  className="text-xs font-mono-date font-bold text-[var(--text)] border-b border-[var(--text)] hover:text-[var(--accent)] hover:border-[var(--accent)] transition-colors self-start sm:self-auto"
-                >
-                  Walk through features →
-                </a>
-              </div>
+                <span className="underline underline-offset-4 decoration-[var(--rule)] group-hover:decoration-[var(--accent)]">
+                  Explore features
+                </span>
+              </a>
+              <a
+                href="#interactive-demo"
+                className="touch-target group flex w-fit items-center gap-3 text-sm font-semibold hover:text-[var(--accent)] shrink-0"
+              >
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--rule)] text-[var(--accent)] group-hover:border-[var(--accent)]">
+                  <Smartphone size={17} aria-hidden="true" />
+                </span>
+                <span className="underline underline-offset-4 decoration-[var(--rule)] group-hover:decoration-[var(--accent)]">
+                  Try it yourself
+                </span>
+              </a>
             </div>
           </div>
         </div>

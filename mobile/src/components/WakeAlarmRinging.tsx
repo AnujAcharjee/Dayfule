@@ -18,7 +18,7 @@ export function WakeAlarmRinging({
     <Modal visible transparent animationType="fade" onRequestClose={onStop}>
       <View style={styles.backdrop}>
         <View style={[styles.card, { backgroundColor: colors.surface }]}>
-          <MaterialCommunityIcons name="alarm" size={38} color="#0A84FF" />
+          <MaterialCommunityIcons name="alarm" size={38} color={colors.accent} />
           <Text style={[styles.time, { color: colors.text }]}>{formatTimeHmLabel(alarm.time_hm)}</Text>
           <Pressable accessibilityRole="button" onPress={onStop} style={styles.button}>
             <Text style={styles.buttonLabel}>Turn Off Alarm</Text>

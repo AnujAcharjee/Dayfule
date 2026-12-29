@@ -49,7 +49,7 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
   onSave,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, button } = useTheme();
   const { height: windowHeight } = useWindowDimensions();
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
@@ -222,20 +222,20 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
                   style={[
                     styles.notesToggleBtn,
                     {
-                      backgroundColor: showNotes ? 'rgba(10, 132, 255, 0.14)' : colors.card,
-                      borderColor: showNotes ? '#0A84FF' : colors.cardBorder,
+                      backgroundColor: showNotes ? colors.surfaceHover : colors.card,
+                      borderColor: showNotes ? colors.violet : colors.cardBorder,
                     },
                   ]}
                 >
                   <MaterialCommunityIcons
                     name={showNotes ? 'note-text' : 'note-plus-outline'}
                     size={14}
-                    color={showNotes ? '#0A84FF' : colors.textSecondary}
+                    color={showNotes ? colors.violet : colors.textSecondary}
                   />
                   <Text
                     style={[
                       styles.notesToggleText,
-                      { color: showNotes ? '#0A84FF' : colors.textSecondary },
+                      { color: showNotes ? colors.violet : colors.textSecondary },
                     ]}
                   >
                     Note
@@ -257,7 +257,7 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
                     { key: 'weekdays' as const, label: 'Weekdays', icon: 'briefcase-outline' as const },
                   ].map((opt) => {
                     const active = repeat === opt.key;
-                    const accentColor = opt.key === 'single' ? '#0A84FF' : '#10B981';
+                    const accentColor = opt.key === 'single' ? colors.accent : colors.teal;
                     return (
                       <TouchableOpacity
                         key={opt.key}
@@ -266,7 +266,7 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
                         style={[
                           styles.repeatBtn,
                           {
-                            backgroundColor: active ? `${accentColor}22` : colors.card,
+                            backgroundColor: active ? colors.surfaceHover : colors.card,
                             borderColor: active ? accentColor : colors.cardBorder,
                           },
                         ]}
@@ -279,7 +279,7 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
                         <Text
                           style={[
                             styles.repeatBtnText,
-                            { color: active ? colors.text : colors.textSecondary },
+                            { color: active ? accentColor : colors.textSecondary },
                           ]}
                         >
                           {opt.label}
@@ -327,12 +327,11 @@ export const TaskEditorModal: React.FC<TaskEditorModalProps> = ({
             <TouchableOpacity
               activeOpacity={0.85}
               style={[
-                styles.saveButton,
-                { backgroundColor: repeat === 'single' ? '#0A84FF' : '#10B981' },
+                styles.saveButton, button,
               ]}
               onPress={handleSave}
             >
-              <Text style={styles.saveText}>
+              <Text style={[styles.saveText, { color: colors.text }]}>
                 {isEditing
                   ? 'Update Task'
                   : repeat === 'week'
@@ -487,7 +486,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   saveText: {
-    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '800',
   },

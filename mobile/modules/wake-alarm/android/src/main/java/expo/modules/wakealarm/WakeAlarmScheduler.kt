@@ -2,6 +2,8 @@ package expo.modules.wakealarm
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.app.NotificationManager
+import androidx.core.app.NotificationManagerCompat
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -39,9 +41,19 @@ object WakeAlarmScheduler {
     return am.canScheduleExactAlarms()
   }
 
+  fun hasAlarmAccess(context: Context): Boolean {
+    if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+    if (!canScheduleExactAlarms(context)) return false
+    if (Build.VERSION.SDK_INT >= 34) {
+      val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+      return manager.canUseFullScreenIntent()
+    }
+    return true
+  }
+
   fun schedule(context: Context, alarmId: String, triggerAtMillis: Long, label: String): Boolean {
     val appContext = context.applicationContext
-    if (triggerAtMillis <= System.currentTimeMillis()) {
+    if (triggerAtMillis <= System.currentTimeMillis() || !hasAlarmAccess(appContext)) {
       return false
     }
 
@@ -56,17 +68,12 @@ object WakeAlarmScheduler {
     ) ?: return false
 
     return try {
-      if (canScheduleExactAlarms(appContext)) {
-        val showIntent = launchAppPendingIntent(appContext, alarmId)
-        val info = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
-        am.setAlarmClock(info, triggerPending)
-      } else {
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, triggerPending)
-      }
+      val showIntent = launchAppPendingIntent(appContext, alarmId)
+      val info = AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent)
+      am.setAlarmClock(info, triggerPending)
       true
     } catch (_: SecurityException) {
-      am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, triggerPending)
-      true
+      false
     }
   }
 

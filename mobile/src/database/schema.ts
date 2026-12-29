@@ -44,6 +44,13 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
       date_str TEXT PRIMARY KEY NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS app_block_schedules (
+      id INTEGER PRIMARY KEY,
+      starts_at INTEGER NOT NULL,
+      ends_at INTEGER NOT NULL CHECK (ends_at > starts_at),
+      packages_json TEXT NOT NULL
+    );
   `);
 
   const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -134,6 +141,33 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
       if ((version?.user_version ?? 0) > 0) {
         await db.runAsync("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('walkthroughSeen', 'on')");
       }
+    });
+  }
+
+  if ((schemaVersion?.user_version ?? 0) < 6) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        ALTER TABLE wake_alarms RENAME TO wake_alarms_v5;
+        CREATE TABLE wake_alarms (
+          id TEXT PRIMARY KEY NOT NULL,
+          date_str TEXT NOT NULL,
+          time_hm TEXT NOT NULL,
+          task_id TEXT,
+          status TEXT NOT NULL DEFAULT 'scheduled',
+          challenge_num_a INTEGER,
+          challenge_num_b INTEGER,
+          challenge_expires_at TEXT,
+          stopped_at TEXT,
+          resolved_at TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          UNIQUE (date_str, time_hm)
+        );
+        INSERT INTO wake_alarms SELECT * FROM wake_alarms_v5;
+        DROP TABLE wake_alarms_v5;
+        CREATE INDEX idx_wake_alarms_status ON wake_alarms(status);
+        PRAGMA user_version = 6;
+      `);
     });
   }
 

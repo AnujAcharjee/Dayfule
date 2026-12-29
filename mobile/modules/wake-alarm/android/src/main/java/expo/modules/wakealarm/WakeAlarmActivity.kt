@@ -50,7 +50,7 @@ class WakeAlarmActivity : Activity() {
 
     val badge = TextView(this).apply {
       text = "WAKE UP ALARM"
-      setTextColor(Color.parseColor("#0A84FF"))
+      setTextColor(Color.parseColor("#FF813D"))
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
       typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
       letterSpacing = 0.14f
@@ -81,7 +81,7 @@ class WakeAlarmActivity : Activity() {
     }
 
     val buttonBg = GradientDrawable().apply {
-      setColor(Color.parseColor("#0A84FF"))
+      setColor(Color.parseColor("#C9430C"))
       cornerRadius = dp(16).toFloat()
     }
 

@@ -1,7 +1,9 @@
+import { PermissionCard, alarmPermissions } from './PermissionCard';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Linking,
   Modal,
   Platform,
@@ -19,7 +21,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { TasksRepository } from '@/database/tasksRepository';
 import { buildYearReview } from '@/utils/yearReview';
 import {
-  prepareReminder,
+  reminderAccessGranted,
   reconcileReminder,
   reminderDeliveryStatus,
   reminderSupported,
@@ -28,9 +30,9 @@ import {
 import { useTheme } from '@/context/ThemeContext';
 import { isWidgetSupported, pinTodayWidget } from '@/widgets/widgetManager';
 import { CalendarImportSettings } from './CalendarImportSettings';
-import { ActivePlansList } from './ActivePlansList';
+import { deviceCalendarAvailable } from '@/utils/deviceCalendar';
 
-type MenuScreen = 'menu' | 'plans' | 'review' | 'reminder' | 'calendar';
+type MenuScreen = 'menu' | 'permissions' | 'review' | 'reminder' | 'calendar';
 
 interface DayfuleMenuProps {
   repo: TasksRepository;
@@ -38,7 +40,6 @@ interface DayfuleMenuProps {
   close: () => void;
   onChange: () => void;
   archived: boolean;
-  onOpenNewPlan?: () => void;
   onOpenWalkthrough: () => void;
 }
 
@@ -48,10 +49,9 @@ export function DayfuleMenu({
   close,
   onChange,
   archived,
-  onOpenNewPlan,
   onOpenWalkthrough,
 }: DayfuleMenuProps) {
-  const { colors, mode, toggleTheme } = useTheme();
+  const { colors, button, mode, toggleTheme } = useTheme();
   const insets = useSafeAreaInsets();
 
   const [screen, setScreen] = useState<MenuScreen>('menu');
@@ -59,26 +59,24 @@ export function DayfuleMenu({
   const [detail, setDetail] = useState({ titles: false, notes: false });
   const [preview, setPreview] = useState('');
   const [busy, setBusy] = useState(false);
+  const [remindersAllowed, setRemindersAllowed] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [morningEnabled, setMorningEnabled] = useState(false);
   const [deliveryStatus, setDeliveryStatus] = useState('');
   const [privateWidget, setPrivateWidget] = useState(false);
-  const [activePlanCount, setActivePlanCount] = useState(0);
-  const [plansRefresh, setPlansRefresh] = useState(0);
 
   const loadSummaryMeta = useCallback(async () => {
     try {
-      const [reminderSetting, morningSetting, widgetSetting, plans, status] = await Promise.all([
+      const [reminderSetting, morningSetting, widgetSetting, status] = await Promise.all([
         repo.getSetting('dailyReminder'),
         repo.getSetting('dailyMorningReminder'),
         repo.getSetting('privateWidget'),
-        repo.getPlansWithProgress(),
         reminderSupported ? reminderDeliveryStatus() : Promise.resolve(''),
       ]);
+      setRemindersAllowed(reminderSupported && await reminderAccessGranted());
       setEnabled(reminderSetting === 'on');
       setMorningEnabled(morningSetting === 'on');
       setPrivateWidget(widgetSetting === 'on');
-      setActivePlanCount(plans.filter((p) => p.upcomingEditableCount > 0).length);
       setDeliveryStatus(status);
     } catch {
       // ignore initial metadata read errors
@@ -88,6 +86,10 @@ export function DayfuleMenu({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- State updates follow the asynchronous settings read.
     void loadSummaryMeta();
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') void loadSummaryMeta();
+    });
+    return () => sub.remove();
   }, [loadSummaryMeta]);
 
   const run = async (action: () => Promise<void>) => {
@@ -107,7 +109,7 @@ export function DayfuleMenu({
       if (!pinned) {
         Alert.alert(
           'Home Screen Widget',
-          'Touch and hold an empty space on your phone home screen, choose "Widgets", and select "Dayfule Today".'
+          'Touch and hold an empty space on your phone home screen, choose "Widgets", and select "Today".'
         );
       }
     } else {
@@ -149,8 +151,8 @@ export function DayfuleMenu({
   };
 
   const screenTitle = {
-    menu: 'Menu',
-    plans: 'Multi-Day Plans',
+    menu: 'Settings',
+    permissions: 'Permissions',
     reminder: 'Daily Reminders',
     review: 'Year Rewind Export',
     calendar: 'Calendar Import',
@@ -189,7 +191,7 @@ export function DayfuleMenu({
               </TouchableOpacity>
             ) : (
               <View style={[styles.brandIconWrap, { backgroundColor: colors.surfaceHover }]}>
-                <MaterialCommunityIcons name="tune-variant" size={20} color={colors.text} />
+                <MaterialCommunityIcons name="cog-outline" size={20} color={colors.text} />
               </View>
             )}
             <View>
@@ -216,95 +218,22 @@ export function DayfuleMenu({
         >
           {screen === 'menu' && (
             <>
-              <View style={[styles.menuIntro, { borderColor: colors.surfaceBorder, backgroundColor: colors.surface }]}>
-                <View style={styles.introText}>
-                  <Text style={[styles.menuBrand, { color: colors.text }]}>Dayfule</Text>
-                  <Text style={[styles.menuTagline, { color: colors.textSecondary }]}>
-                    Viewing {year}{archived ? ' · Archived' : ''}
-                  </Text>
-                </View>
-                <View style={[styles.introIcon, { backgroundColor: colors.surfaceHover }]}>
-                  <MaterialCommunityIcons name="calendar-heart-outline" size={29} color={mode === 'dark' ? '#65BAFF' : '#1769AA'} />
-                </View>
-              </View>
-
-              {/* Section: Planning & Routines */}
-              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                PLANS & ROUTINES
-              </Text>
+              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>HELP</Text>
               <View style={[styles.groupCard, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
-                <TouchableOpacity
-                  activeOpacity={0.75}
-                  style={styles.menuRow}
-                  onPress={() => {
-                    setPlansRefresh((n) => n + 1);
-                    setScreen('plans');
-                  }}
-                >
-                  <View style={[styles.rowIconBox, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
-                    <MaterialCommunityIcons name="calendar-range" size={19} color="#10B981" />
-                  </View>
-                  <View style={styles.rowTextCol}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>Manage Multi-Day Plans</Text>
-                    <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
-                      Inspect progress or remove upcoming 1-week plans
-                    </Text>
-                  </View>
-                  <View style={styles.rowRight}>
-                    {activePlanCount > 0 && (
-                      <View style={styles.countBadge}>
-                        <Text style={styles.countBadgeText}>{activePlanCount}</Text>
-                      </View>
-                    )}
-                    <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
-                  </View>
-                </TouchableOpacity>
-
-                {onOpenNewPlan && (
-                  <>
-                    <View style={[styles.divider, { backgroundColor: colors.surfaceBorder }]} />
-                    <TouchableOpacity
-                      activeOpacity={0.75}
-                      style={styles.menuRow}
-                      onPress={() => {
-                        close();
-                        onOpenNewPlan();
-                      }}
-                    >
-                      <View style={[styles.rowIconBox, { backgroundColor: 'rgba(10, 132, 255, 0.14)' }]}>
-                        <MaterialCommunityIcons name="calendar-plus" size={19} color="#0A84FF" />
-                      </View>
-                      <View style={styles.rowTextCol}>
-                        <Text style={[styles.rowTitle, { color: colors.text }]}>Create 1-Week / Stretch Plan</Text>
-                        <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
-                          Schedule a recurring task across custom weekdays
-                        </Text>
-                      </View>
-                      <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
-                    </TouchableOpacity>
-                  </>
-                )}
-                <View style={[styles.divider, { backgroundColor: colors.surfaceBorder }]} />
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  activeOpacity={0.75}
-                  style={styles.menuRow}
-                  onPress={() => setScreen('calendar')}
-                >
+                <TouchableOpacity accessibilityRole="button" activeOpacity={0.75} style={styles.menuRow} onPress={onOpenWalkthrough}>
                   <View style={[styles.rowIconBox, { backgroundColor: colors.surfaceHover }]}>
-                    <MaterialCommunityIcons name="calendar-import" size={20} color={mode === 'dark' ? '#65BAFF' : '#1769AA'} />
+                    <MaterialCommunityIcons name="compass-outline" size={20} color={colors.text} />
                   </View>
                   <View style={styles.rowTextCol}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>Calendar Import</Text>
-                    <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>Add events from your phone to Today</Text>
+                    <Text style={[styles.rowTitle, { color: colors.text }]}>App Walkthrough</Text>
+                    <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>Explore the app and set up permissions</Text>
                   </View>
                   <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
                 </TouchableOpacity>
               </View>
-
-              {/* Section: Habits & App */}
+              {/* Notifications, widget and theme */}
               <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                HABITS & WIDGET
+                NOTIFICATIONS, WIDGET & THEME
               </Text>
               <View style={[styles.groupCard, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
                 {reminderSupported && (
@@ -320,6 +249,7 @@ export function DayfuleMenu({
                             repo.getSetting('dailyMorningReminder'),
                             reminderDeliveryStatus(),
                           ]);
+                          setRemindersAllowed(await reminderAccessGranted());
                           setEnabled(evening === 'on');
                           setMorningEnabled(morning === 'on');
                           setDeliveryStatus(status);
@@ -327,8 +257,8 @@ export function DayfuleMenu({
                         })
                       }
                     >
-                      <View style={[styles.rowIconBox, { backgroundColor: 'rgba(175, 82, 222, 0.14)' }]}>
-                        <MaterialCommunityIcons name="bell-ring-outline" size={19} color="#AF52DE" />
+                      <View style={[styles.rowIconBox, { backgroundColor: colors.surfaceHover }]}>
+                        <MaterialCommunityIcons name="bell-ring-outline" size={19} color={colors.text} />
                       </View>
                       <View style={styles.rowTextCol}>
                         <Text style={[styles.rowTitle, { color: colors.text }]}>Daily Reminders</Text>
@@ -342,7 +272,7 @@ export function DayfuleMenu({
                             styles.statusPill,
                             {
                               backgroundColor:
-                                enabled || morningEnabled
+                                remindersAllowed && (enabled || morningEnabled)
                                   ? 'rgba(46, 204, 113, 0.16)'
                                   : colors.card,
                             },
@@ -353,11 +283,11 @@ export function DayfuleMenu({
                               styles.statusPillText,
                               {
                                 color:
-                                  enabled || morningEnabled ? '#2ECC71' : colors.textSecondary,
+                                  remindersAllowed && (enabled || morningEnabled) ? colors.teal : colors.textSecondary,
                               },
                             ]}
                           >
-                            {enabled || morningEnabled ? 'ON' : 'OFF'}
+                            {enabled || morningEnabled ? (remindersAllowed ? 'ON' : 'PAUSED') : 'OFF'}
                           </Text>
                         </View>
                         <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
@@ -374,8 +304,8 @@ export function DayfuleMenu({
                       style={styles.menuRow}
                       onPress={() => void handlePinWidget()}
                     >
-                      <View style={[styles.rowIconBox, { backgroundColor: 'rgba(10, 132, 255, 0.14)' }]}>
-                        <MaterialCommunityIcons name="widgets-outline" size={19} color="#0A84FF" />
+                      <View style={[styles.rowIconBox, { backgroundColor: colors.surfaceHover }]}>
+                        <MaterialCommunityIcons name="widgets-outline" size={19} color={colors.text} />
                       </View>
                       <View style={styles.rowTextCol}>
                         <Text style={[styles.rowTitle, { color: colors.text }]}>Add Home Screen Widget</Text>
@@ -383,17 +313,17 @@ export function DayfuleMenu({
                           Pin scrollable Today tasks to your launcher
                         </Text>
                       </View>
-                      <MaterialCommunityIcons name="plus-circle-outline" size={20} color="#0A84FF" />
+                      <MaterialCommunityIcons name="plus-circle-outline" size={20} color={colors.text} />
                     </TouchableOpacity>
 
                     <View style={[styles.divider, { backgroundColor: colors.surfaceBorder }]} />
 
                     <View style={styles.menuRow}>
-                      <View style={[styles.rowIconBox, { backgroundColor: 'rgba(0, 199, 190, 0.14)' }]}>
-                        <MaterialCommunityIcons name="eye-off-outline" size={19} color="#00C7BE" />
+                      <View style={[styles.rowIconBox, { backgroundColor: colors.surfaceHover }]}>
+                        <MaterialCommunityIcons name="eye-off-outline" size={19} color={colors.text} />
                       </View>
                       <View style={styles.rowTextCol}>
-                        <Text style={[styles.rowTitle, { color: colors.text }]}>Private Widget Mode</Text>
+                        <Text style={[styles.rowTitle, { color: colors.text }]}>Private widget</Text>
                         <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
                           Hide task names on your home screen widget
                         </Text>
@@ -401,7 +331,7 @@ export function DayfuleMenu({
                       <Switch
                         disabled={busy}
                         value={privateWidget}
-                        trackColor={{ false: colors.cardBorder, true: '#0A84FF' }}
+                        trackColor={{ false: colors.cardBorder, true: colors.textSecondary }}
                         onValueChange={(next) =>
                           void run(async () => {
                             await repo.setSetting('privateWidget', next ? 'on' : 'off');
@@ -417,22 +347,22 @@ export function DayfuleMenu({
                 )}
 
                 <View style={styles.menuRow}>
-                  <View style={[styles.rowIconBox, { backgroundColor: 'rgba(255, 149, 0, 0.14)' }]}>
+                  <View style={[styles.rowIconBox, { backgroundColor: colors.surfaceHover }]}>
                     <MaterialCommunityIcons
                       name={mode === 'dark' ? 'weather-night' : 'white-balance-sunny'}
                       size={19}
-                      color="#FF9500"
+                      color={colors.text}
                     />
                   </View>
                   <View style={styles.rowTextCol}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>Dark Appearance</Text>
+                    <Text style={[styles.rowTitle, { color: colors.text }]}>Dark mode</Text>
                     <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
-                      {mode === 'dark' ? 'High-contrast OLED dark theme' : 'Crisp daylight theme'}
+                      {mode === 'dark' ? 'Dark theme' : 'Light theme'}
                     </Text>
                   </View>
                   <Switch
                     value={mode === 'dark'}
-                    trackColor={{ false: colors.cardBorder, true: '#10B981' }}
+                    trackColor={{ false: colors.cardBorder, true: colors.textSecondary }}
                     onValueChange={toggleTheme}
                   />
                 </View>
@@ -440,7 +370,7 @@ export function DayfuleMenu({
 
               {/* Section: Data & History */}
               <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>
-                YEAR REWIND & ARCHIVES
+                YEAR REWIND
               </Text>
               <View style={[styles.groupCard, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
                 <TouchableOpacity
@@ -448,13 +378,13 @@ export function DayfuleMenu({
                   style={styles.menuRow}
                   onPress={() => setScreen('review')}
                 >
-                  <View style={[styles.rowIconBox, { backgroundColor: 'rgba(46, 204, 113, 0.14)' }]}>
-                    <MaterialCommunityIcons name="file-document-outline" size={19} color="#2ECC71" />
+                  <View style={[styles.rowIconBox, { backgroundColor: colors.surfaceHover }]}>
+                    <MaterialCommunityIcons name="file-document-outline" size={19} color={colors.text} />
                   </View>
                   <View style={styles.rowTextCol}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>Download Year Rewind</Text>
+                    <Text style={[styles.rowTitle, { color: colors.text }]}>Export year review</Text>
                     <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
-                      Export AI-ready Markdown summary for {selectedYear}
+                      Export a Markdown summary for {selectedYear}
                     </Text>
                   </View>
                   <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
@@ -490,13 +420,13 @@ export function DayfuleMenu({
                   <View
                     style={[
                       styles.rowIconBox,
-                      { backgroundColor: archived ? 'rgba(10, 132, 255, 0.14)' : 'rgba(113, 113, 122, 0.16)' },
+                      { backgroundColor: colors.surfaceHover },
                     ]}
                   >
                     <MaterialCommunityIcons
                       name={archived ? 'archive-arrow-up-outline' : 'archive-arrow-down-outline'}
                       size={19}
-                      color={archived ? '#0A84FF' : colors.textSecondary}
+                      color={colors.text}
                     />
                   </View>
                   <View style={styles.rowTextCol}>
@@ -510,71 +440,72 @@ export function DayfuleMenu({
                   <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
                 </TouchableOpacity>
               </View>
-              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>HELP</Text>
+              <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>PERMISSIONS</Text>
               <View style={[styles.groupCard, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
-                <TouchableOpacity accessibilityRole="button" activeOpacity={0.75} style={styles.menuRow} onPress={onOpenWalkthrough}>
+                <TouchableOpacity style={styles.menuRow} onPress={() => setScreen('permissions')} accessibilityRole="button">
                   <View style={[styles.rowIconBox, { backgroundColor: colors.surfaceHover }]}>
-                    <MaterialCommunityIcons name="compass-outline" size={20} color={colors.text} />
+                    <MaterialCommunityIcons name="shield-check-outline" size={20} color={colors.text} />
                   </View>
                   <View style={styles.rowTextCol}>
-                    <Text style={[styles.rowTitle, { color: colors.text }]}>App Walkthrough</Text>
-                    <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>Learn the grid, Today, plans, and alarms</Text>
+                    <Text style={[styles.rowTitle, { color: colors.text }]}>Manage permissions</Text>
+                    <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>Check access and open device settings</Text>
                   </View>
                   <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
                 </TouchableOpacity>
+                {deviceCalendarAvailable && <>
+                  <View style={[styles.divider, { backgroundColor: colors.surfaceBorder }]} />
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    activeOpacity={0.75}
+                    style={styles.menuRow}
+                    onPress={() => setScreen('calendar')}
+                  >
+                    <View style={[styles.rowIconBox, { backgroundColor: colors.surfaceHover }]}>
+                      <MaterialCommunityIcons name="calendar-import" size={20} color={colors.text} />
+                    </View>
+                    <View style={styles.rowTextCol}>
+                      <Text style={[styles.rowTitle, { color: colors.text }]}>Calendar Import</Text>
+                      <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>Add events from your phone to Today</Text>
+                    </View>
+                    <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textMuted} />
+                  </TouchableOpacity>
+                </>}
               </View>
             </>
           )}
 
           {screen === 'calendar' && <CalendarImportSettings repo={repo} onChange={onChange} />}
 
-          {screen === 'plans' && (
+          {screen === 'permissions' && (
             <View style={styles.subScreenWrap}>
-              <View style={styles.subScreenHeaderRow}>
-                <Text style={[styles.subInfoText, { color: colors.textSecondary }]}>
-                  Upcoming editable days of a plan can be removed in one tap while finished history stays safe.
-                </Text>
-                {onOpenNewPlan && (
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    style={styles.inlineNewPlanBtn}
-                    onPress={() => {
-                      close();
-                      onOpenNewPlan();
-                    }}
-                  >
-                    <MaterialCommunityIcons name="plus" size={15} color="#FFFFFF" />
-                    <Text style={styles.inlineNewPlanText}>New Plan</Text>
+              <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
+                Access is optional. Each feature needs its listed permissions. Use device settings to turn access off.
+              </Text>
+              {reminderSupported && <PermissionCard kind="reminder" onChange={loadSummaryMeta} />}
+              {reminderSupported && alarmPermissions.map(kind => <PermissionCard key={kind} kind={kind} />)}
+              {Platform.OS === 'android' && <>
+                <PermissionCard kind="block" />
+                <PermissionCard kind="calendar" />
+                {deviceCalendarAvailable && (
+                  <TouchableOpacity style={[styles.secondaryBtn, button]} onPress={() => setScreen('calendar')}>
+                    <Text style={[styles.secondaryBtnText, { color: colors.text }]}>Choose calendars</Text>
                   </TouchableOpacity>
                 )}
-              </View>
-
-              <ActivePlansList
-                repo={repo}
-                refreshTrigger={plansRefresh}
-                onChanged={() => {
-                  onChange();
-                  void loadSummaryMeta();
-                }}
-                onCreateNew={
-                  onOpenNewPlan
-                    ? () => {
-                        close();
-                        onOpenNewPlan();
-                      }
-                    : undefined
-                }
-              />
+              </>}
             </View>
           )}
 
           {screen === 'reminder' && (
             <View style={styles.subScreenWrap}>
+              {!remindersAllowed && <PermissionCard kind="reminder" onChange={loadSummaryMeta} />}
+              {!remindersAllowed && (enabled || morningEnabled) && (
+                <Text style={{ color: colors.textSecondary }}>Reminders are paused until you allow notifications.</Text>
+              )}
               <View style={[styles.groupCard, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder, marginBottom: 4 }]}>
                 {/* 8:00 AM Plan Today */}
                 <View style={styles.menuRow}>
-                  <View style={[styles.rowIconBox, { backgroundColor: 'rgba(16, 185, 129, 0.14)' }]}>
-                    <MaterialCommunityIcons name="weather-sunny" size={19} color="#10B981" />
+                  <View style={[styles.rowIconBox, { backgroundColor: colors.surfaceHover }]}>
+                    <MaterialCommunityIcons name="weather-sunny" size={19} color={colors.text} />
                   </View>
                   <View style={styles.rowTextCol}>
                     <Text style={[styles.rowTitle, { color: colors.text }]}>8:00 AM · Plan Today</Text>
@@ -583,15 +514,16 @@ export function DayfuleMenu({
                     </Text>
                   </View>
                   <Switch
-                    disabled={busy}
+                    disabled={busy || (!remindersAllowed && !morningEnabled)}
                     value={morningEnabled}
-                    trackColor={{ false: colors.cardBorder, true: '#10B981' }}
+                    trackColor={{ false: colors.cardBorder, true: colors.textSecondary }}
                     onValueChange={(next) =>
                       void run(async () => {
-                        if (next && !(await prepareReminder())) {
+                        if (next && !(await reminderAccessGranted())) {
                           Alert.alert(
                             'Notifications are blocked',
-                            'Allow Dayfule notifications in system settings.'
+                            'Allow notifications for local reminders. Your task titles stay private.',
+                            [{ text: 'Cancel', style: 'cancel' }, { text: 'Open settings', onPress: () => void Linking.openSettings() }]
                           );
                           return;
                         }
@@ -609,8 +541,8 @@ export function DayfuleMenu({
 
                 {/* 11:00 PM Nightly Check-in */}
                 <View style={styles.menuRow}>
-                  <View style={[styles.rowIconBox, { backgroundColor: 'rgba(175, 82, 222, 0.14)' }]}>
-                    <MaterialCommunityIcons name="bell-ring-outline" size={19} color="#AF52DE" />
+                  <View style={[styles.rowIconBox, { backgroundColor: colors.surfaceHover }]}>
+                    <MaterialCommunityIcons name="bell-ring-outline" size={19} color={colors.text} />
                   </View>
                   <View style={styles.rowTextCol}>
                     <Text style={[styles.rowTitle, { color: colors.text }]}>11:00 PM · Nightly Check-In</Text>
@@ -619,15 +551,16 @@ export function DayfuleMenu({
                     </Text>
                   </View>
                   <Switch
-                    disabled={busy}
+                    disabled={busy || (!remindersAllowed && !enabled)}
                     value={enabled}
-                    trackColor={{ false: colors.cardBorder, true: '#AF52DE' }}
+                    trackColor={{ false: colors.cardBorder, true: colors.textSecondary }}
                     onValueChange={(next) =>
                       void run(async () => {
-                        if (next && !(await prepareReminder())) {
+                        if (next && !(await reminderAccessGranted())) {
                           Alert.alert(
                             'Notifications are blocked',
-                            'Allow Dayfule notifications in system settings.'
+                            'Allow notifications for local reminders. Your task titles stay private.',
+                            [{ text: 'Cancel', style: 'cancel' }, { text: 'Open settings', onPress: () => void Linking.openSettings() }]
                           );
                           return;
                         }
@@ -643,8 +576,8 @@ export function DayfuleMenu({
               </View>
 
               {!!deliveryStatus && (
-                <View style={[styles.warningBox, { backgroundColor: 'rgba(255, 149, 0, 0.12)', borderColor: 'rgba(255, 149, 0, 0.35)' }]}>
-                  <MaterialCommunityIcons name="alert-circle-outline" size={16} color="#FF9500" />
+                <View style={[styles.warningBox, { backgroundColor: colors.surfaceHover, borderColor: 'rgba(255, 149, 0, 0.35)' }]}>
+                  <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.text} />
                   <Text style={styles.warningText}>{deliveryStatus}</Text>
                 </View>
               )}
@@ -652,15 +585,16 @@ export function DayfuleMenu({
               <View style={styles.secondaryBtnRow}>
                 <TouchableOpacity
                   activeOpacity={0.8}
-                  disabled={busy}
+                  disabled={busy || !remindersAllowed}
                   style={[styles.secondaryBtn, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}
                   onPress={() =>
                     void run(async () => {
-                      if (await prepareReminder()) await sendTestReminder('morning');
+                      if (await reminderAccessGranted()) await sendTestReminder('morning');
                       else
                         Alert.alert(
                           'Notifications are blocked',
-                          'Allow Dayfule notifications in system settings.'
+                          'Allow notifications for local reminders. Your task titles stay private.',
+                          [{ text: 'Cancel', style: 'cancel' }, { text: 'Open settings', onPress: () => void Linking.openSettings() }]
                         );
                     })
                   }
@@ -743,7 +677,7 @@ export function DayfuleMenu({
                           accessibilityLabel={label}
                           disabled={busy}
                           value={detail[field]}
-                          trackColor={{ false: colors.cardBorder, true: '#2ECC71' }}
+                          trackColor={{ false: colors.cardBorder, true: colors.textSecondary }}
                           onValueChange={(value) => {
                             setDetail({ ...detail, [field]: value });
                             setPreview('');
@@ -758,15 +692,15 @@ export function DayfuleMenu({
               <TouchableOpacity
                 activeOpacity={0.85}
                 disabled={busy}
-                style={[styles.primaryBtn, { backgroundColor: '#0A84FF' }]}
+                style={[styles.primaryBtn, button]}
                 onPress={() =>
                   void run(async () => setPreview(await buildYearReview(repo, selectedYear, detail)))
                 }
               >
                 {busy ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
+                  <ActivityIndicator color={colors.text} size="small" />
                 ) : (
-                  <Text style={styles.primaryBtnText}>Generate Markdown Preview</Text>
+                  <Text style={[styles.primaryBtnText, { color: colors.text }]}>Generate Markdown Preview</Text>
                 )}
               </TouchableOpacity>
 
@@ -776,10 +710,10 @@ export function DayfuleMenu({
                     <TouchableOpacity
                       activeOpacity={0.85}
                       disabled={busy}
-                      style={[styles.primaryBtn, { flex: 1, marginTop: 0, backgroundColor: '#2ECC71' }]}
+                      style={[styles.primaryBtn, button, { flex: 1, marginTop: 0 }]}
                       onPress={() => void run(() => exportFile(false))}
                     >
-                      <Text style={styles.primaryBtnText}>
+                      <Text style={[styles.primaryBtnText, { color: colors.text }]}>
                         {Platform.OS === 'web' ? 'Download .md' : 'Save / Share'}
                       </Text>
                     </TouchableOpacity>
@@ -857,22 +791,9 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingBottom: 36,
   },
-  menuIntro: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    borderRadius: 24,
-    borderWidth: 1,
-    padding: 20,
-    marginBottom: 24,
-  },
-  introText: { flex: 1 },
-  menuBrand: { fontSize: 29, fontWeight: '800', letterSpacing: -1 },
-  menuTagline: { fontSize: 13, marginTop: 4, lineHeight: 19 },
-  introIcon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   sectionLabel: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '600',
     letterSpacing: 0.8,
     marginBottom: 8,
     marginLeft: 4,
@@ -893,7 +814,7 @@ const styles = StyleSheet.create({
   rowIconBox: {
     width: 36,
     height: 36,
-    borderRadius: 11,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -901,28 +822,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   rowTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '600',
   },
   rowDesc: {
-    fontSize: 12,
-    marginTop: 2,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 3,
   },
   rowRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  countBadge: {
-    backgroundColor: '#10B981',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 10,
-  },
-  countBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
   },
   statusPill: {
     paddingHorizontal: 8,
@@ -930,8 +841,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   statusPillText: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 12,
+    fontWeight: '600',
   },
   divider: {
     height: 1,
@@ -939,31 +850,6 @@ const styles = StyleSheet.create({
   },
   subScreenWrap: {
     gap: 14,
-  },
-  subScreenHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  subInfoText: {
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  inlineNewPlanBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#10B981',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  inlineNewPlanText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '800',
   },
   infoCard: {
     borderRadius: 16,

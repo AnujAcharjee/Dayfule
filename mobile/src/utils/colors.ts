@@ -20,7 +20,9 @@ export const RAINBOW_GRADIENT_PAIRS: [string, string][] = [
   ['#AF52DE', '#FF2D55'],
 ];
 
-export const DARK_THEME: ThemeColors = {
+export const FIRE_RING = ['#C74E28', '#DF804A', '#E4AC64'] as const;
+
+export const DARK_THEME = {
   background: '#09090B',
   surface: '#121216',
   surfaceHover: '#1A1A22',
@@ -30,14 +32,17 @@ export const DARK_THEME: ThemeColors = {
   text: '#F4F4F5',
   textSecondary: '#A1A1AA',
   textMuted: '#52525B',
-  accent: '#FFFFFF',
+  accent: '#FF813D',
+  teal: '#55C5B7',
+  violet: '#C0A0F0',
+  danger: '#FF7878',
   frozenText: '#71717A',
   frozenBg: '#131317',
   frozenBorder: '#27272A',
   rainbow: RAINBOW_STOPS,
-};
+} as const satisfies ThemeColors;
 
-export const LIGHT_THEME: ThemeColors = {
+export const LIGHT_THEME = {
   background: '#FFFFFF',
   surface: '#F8F9FA',
   surfaceHover: '#F1F3F5',
@@ -47,14 +52,22 @@ export const LIGHT_THEME: ThemeColors = {
   text: '#09090B',
   textSecondary: '#64748B',
   textMuted: '#94A3B8',
-  accent: '#000000',
+  accent: '#BC3B08',
+  teal: '#08766B',
+  violet: '#7445A4',
+  danger: '#BB3434',
   frozenText: '#94A3B8',
   frozenBg: '#F1F5F9',
   frozenBorder: '#E2E8F0',
   rainbow: RAINBOW_STOPS,
-};
+} as const satisfies ThemeColors;
 
-export function getThemeColors(mode: ThemeMode): ThemeColors {
+export function resolveThemeMode(saved: string | undefined, system: string | null | undefined): ThemeMode {
+  if (saved === 'light' || saved === 'dark') return saved;
+  return system === 'light' ? 'light' : 'dark';
+}
+
+export function getThemeColors(mode: ThemeMode) {
   return mode === 'dark' ? DARK_THEME : LIGHT_THEME;
 }
 

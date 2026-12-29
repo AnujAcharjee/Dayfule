@@ -1,3 +1,4 @@
+import { FIRE_RING } from '@/utils/colors';
 import React from 'react';
 import { TouchableOpacity, StyleSheet, View, Text } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
@@ -46,7 +47,7 @@ export const DayLoader: React.FC<DayLoaderProps> = React.memo(({
       style={[
         styles.touchable,
         { width: size, height: size },
-        day.isToday && styles.todayWrapper,
+        day.isToday && [styles.todayWrapper, { borderColor: colors.textSecondary }],
       ]}
     >
       <View style={[styles.container, { width: size, height: size }]}>
@@ -60,8 +61,9 @@ export const DayLoader: React.FC<DayLoaderProps> = React.memo(({
                 <Stop key="4" offset="75%" stopColor="#00C9FF" />,
                 <Stop key="5" offset="100%" stopColor="#AF52DE" />,
               ] : [
-                <Stop key="a" offset="0%" stopColor="#00C9FF" />,
-                <Stop key="b" offset="100%" stopColor="#2ECC71" />,
+                <Stop key="a" offset="0%" stopColor={FIRE_RING[0]} />,
+                <Stop key="b" offset="50%" stopColor={FIRE_RING[1]} />,
+                <Stop key="c" offset="100%" stopColor={FIRE_RING[2]} />,
               ]}
             </LinearGradient>
           </Defs>
@@ -162,7 +164,7 @@ export const DayLoader: React.FC<DayLoaderProps> = React.memo(({
                 {day.dayOfMonth}
               </Text>
             ) : day.isToday ? (
-              <View style={[styles.todayDot, { backgroundColor: '#0A84FF' }]} />
+              <View style={[styles.todayDot, { backgroundColor: colors.textSecondary }]} />
             ) : null}
           </View>
         </View>
@@ -191,7 +193,6 @@ const styles = StyleSheet.create({
   todayWrapper: {
     borderRadius: 999,
     borderWidth: 1.5,
-    borderColor: '#0A84FF',
     padding: 1,
   },
   todayDot: {

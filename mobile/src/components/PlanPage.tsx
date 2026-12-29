@@ -1,6 +1,6 @@
+import { MenuButton } from './MenuButton';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Modal,
   View,
   Text,
   TextInput,
@@ -13,7 +13,6 @@ import {
   LayoutAnimation,
   UIManager,
   ActivityIndicator,
-  useWindowDimensions,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { TaskPriority } from '@/types';
@@ -40,12 +39,11 @@ if (
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-interface StretchTaskModalProps {
+interface PlanPageProps {
+  onMenu: () => void;
   repo: TasksRepository;
   archiveYears: number[];
   breakDays?: Set<string>;
-  visible: boolean;
-  initialTab?: 'create' | 'manage';
   onSave: (data: {
     date_strings: string[];
     title: string;
@@ -54,29 +52,23 @@ interface StretchTaskModalProps {
     weekdays: number[];
   }) => Promise<void>;
   onPlansChanged: () => void;
-  onClose: () => void;
 }
 
 const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 const WORK_WEEKDAYS = [1, 2, 3, 4, 5];
-const SAGE_GREEN = '#10B981';
-const SAGE_SOFT = '#34D399';
 
-export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
+export const PlanPage: React.FC<PlanPageProps> = ({
+  onMenu,
   repo,
   archiveYears,
   breakDays,
-  visible,
-  initialTab = 'create',
   onSave,
   onPlansChanged,
-  onClose,
 }) => {
-  const { colors, mode } = useTheme();
-  const { height: windowHeight } = useWindowDimensions();
+  const { colors, button } = useTheme();
 
   const todayKey = getTodayKey();
-  const [activeTab, setActiveTab] = useState<'create' | 'manage'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'create' | 'manage'>('create');
   const [startDate, setStartDate] = useState<string>(todayKey);
   const [endDate, setEndDate] = useState<string>(() => addDaysToDateKey(todayKey, 6));
   const [weekdays, setWeekdays] = useState<number[]>(ALL_WEEKDAYS);
@@ -91,11 +83,6 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
   const savingRef = useRef(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [plansRefresh, setPlansRefresh] = useState(0);
-
-  const maxSheetHeight =
-    keyboardHeight > 0
-      ? Math.max(300, windowHeight - keyboardHeight - (Platform.OS === 'android' ? 20 : 40))
-      : windowHeight * 0.9;
 
   const [viewYearMonth, setViewYearMonth] = useState<{ year: number; month: number }>(() => {
     const today = new Date();
@@ -133,30 +120,6 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
     };
   }, []);
 
-  useEffect(() => {
-    if (visible) {
-      const currentToday = getTodayKey();
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- Reset the planner draft using the device date on open.
-      setActiveTab(initialTab);
-      setStartDate(currentToday);
-      setEndDate(addDaysToDateKey(currentToday, 6));
-      setWeekdays(ALL_WEEKDAYS);
-      setShowCustomDays(false);
-      setTitle('');
-      setNotes('');
-      setShowNotes(false);
-      setPriority('normal');
-      setError('');
-      setSaving(false);
-      setSelectionTarget('start');
-      setPlansRefresh((n) => n + 1);
-
-      const d = new Date();
-      setViewYearMonth({ year: d.getFullYear(), month: d.getMonth() });
-    } else {
-      setKeyboardHeight(0);
-    }
-  }, [visible, initialTab]);
 
   const matchingDates = useMemo(
     () => getDateRangeWithWeekdays(startDate, endDate, weekdays),
@@ -279,7 +242,13 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
         priority,
         weekdays,
       });
-      onClose();
+      Keyboard.dismiss();
+      setTitle('');
+      setNotes('');
+      setShowNotes(false);
+      setError('');
+      setPlansRefresh(n => n + 1);
+      setActiveTab('manage');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save multi-day plan');
     } finally {
@@ -288,7 +257,6 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
     }
   };
 
-  if (!visible) return null;
 
   const isPreset7Daily =
     !showCustomDays &&
@@ -308,7 +276,6 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
     weekdays.length === 7;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[
@@ -316,26 +283,11 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
           Platform.OS === 'android' && { paddingBottom: keyboardHeight },
         ]}
       >
-        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
-
-        <View
-          style={[
-            styles.sheetContainer,
-            { backgroundColor: colors.surface, maxHeight: maxSheetHeight },
-          ]}
-        >
-          {/* Minimal Header */}
+        <View style={[styles.page, { backgroundColor: colors.background }]}>
           <View style={styles.header}>
-            <Text style={[styles.headerTitle, { color: colors.text }]}>Task Planner</Text>
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: colors.card }]}
-              accessibilityLabel="Close planner"
-            >
-              <MaterialCommunityIcons name="close" size={19} color={colors.textSecondary} />
-            </TouchableOpacity>
+            <Text accessibilityRole="header" style={[styles.headerTitle, { color: colors.text }]}>Plan</Text>
+            <MenuButton onPress={onMenu} />
           </View>
-
           {/* Soft Segmented Tabs */}
           <View style={[styles.tabBar, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
             <TouchableOpacity
@@ -352,7 +304,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
               <Text
                 style={[
                   styles.tabBtnText,
-                  { color: activeTab === 'create' ? SAGE_SOFT : colors.textSecondary },
+                  { color: activeTab === 'create' ? colors.text : colors.textSecondary },
                 ]}
               >
                 New Plan
@@ -374,7 +326,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
               <Text
                 style={[
                   styles.tabBtnText,
-                  { color: activeTab === 'manage' ? SAGE_SOFT : colors.textSecondary },
+                  { color: activeTab === 'manage' ? colors.text : colors.textSecondary },
                 ]}
               >
                 Active Plans
@@ -433,20 +385,20 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
                         style={[
                           styles.notesToggleBtn,
                           {
-                            backgroundColor: showNotes ? 'rgba(16, 185, 129, 0.14)' : 'transparent',
-                            borderColor: showNotes ? SAGE_GREEN : colors.cardBorder,
+                            backgroundColor: showNotes ? 'rgba(128, 128, 128, 0.14)' : 'transparent',
+                            borderColor: showNotes ? colors.violet : colors.cardBorder,
                           },
                         ]}
                       >
                         <MaterialCommunityIcons
                           name={showNotes ? 'note-text-outline' : 'plus'}
                           size={14}
-                          color={showNotes ? SAGE_SOFT : colors.textSecondary}
+                          color={showNotes ? colors.violet : colors.textSecondary}
                         />
                         <Text
                           style={[
                             styles.notesToggleText,
-                            { color: showNotes ? SAGE_SOFT : colors.textSecondary },
+                            { color: showNotes ? colors.violet : colors.textSecondary },
                           ]}
                         >
                           Note
@@ -509,7 +461,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
                       <Text
                         style={[
                           styles.presetBtnText,
-                          preset.active ? styles.presetBtnTextActive : { color: colors.textSecondary },
+                          preset.active ? [styles.presetBtnTextActive, { color: colors.teal, borderColor: colors.teal }] : { color: colors.textSecondary },
                         ]}
                       >
                         {preset.label}
@@ -531,15 +483,15 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
                           style={[
                             styles.weekdayChip,
                             {
-                              backgroundColor: active ? 'rgba(16, 185, 129, 0.16)' : colors.card,
-                              borderColor: active ? SAGE_GREEN : colors.cardBorder,
+                              backgroundColor: active ? 'rgba(128, 128, 128, 0.16)' : colors.card,
+                              borderColor: active ? colors.teal : colors.cardBorder,
                             },
                           ]}
                         >
                           <Text
                             style={[
                               styles.weekdayChipText,
-                              { color: active ? SAGE_SOFT : colors.textMuted },
+                              { color: active ? colors.teal : colors.textMuted },
                             ]}
                           >
                             {letter}
@@ -615,7 +567,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
                               style={[
                                 styles.dayCellNum,
                                 { color: isReadOnly ? colors.textMuted : colors.text },
-                                isSelected && styles.dayCellNumSelected,
+                                isSelected && [styles.dayCellNumSelected, { color: colors.text }],
                                 (isStart || isEnd) && isSelected && styles.dayCellNumEndpoint,
                               ]}
                             >
@@ -632,7 +584,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
                       {formatDateShort(startDate)} – {formatDateShort(endDate)} · {formatWeekdayMaskLabel(weekdays)}
                       {skippedCount > 0 ? ` (${skippedCount} skipped)` : ''}
                     </Text>
-                    <Text style={styles.rangeCountText}>
+                    <Text style={[styles.rangeCountText, { color: colors.text }]}>
                       {selectedDates.length} {selectedDates.length === 1 ? 'day' : 'days'}
                     </Text>
                   </View>
@@ -647,8 +599,7 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
                   style={[
                     styles.saveButton,
                     {
-                      backgroundColor: mode === 'dark' ? '#24242D' : '#E2E8F0',
-                      borderColor: mode === 'dark' ? '#3A3A4A' : '#CBD5E1',
+                      ...button,
                       borderWidth: 1,
                     },
                   ]}
@@ -683,41 +634,17 @@ export const StretchTaskModal: React.FC<StretchTaskModalProps> = ({
           )}
         </View>
       </KeyboardAvoidingView>
-    </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'flex-end',
-  },
-  sheetContainer: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingTop: 16,
-    paddingHorizontal: 18,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 14,
-    flexShrink: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
+  overlay: { flex: 1 },
+  page: { flex: 1, paddingHorizontal: 18, paddingTop: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   headerTitle: {
-    fontSize: 19,
+    fontSize: 26,
     fontWeight: '800',
     letterSpacing: -0.3,
-  },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   tabBar: {
     flexDirection: 'row',
@@ -735,14 +662,14 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   tabBtnActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.16)',
+    backgroundColor: 'rgba(128, 128, 128, 0.16)',
   },
   tabBtnText: {
     fontSize: 12,
     fontWeight: '700',
   },
   formScroll: {
-    flexGrow: 0,
+    flex: 1,
   },
   formScrollContent: {
     paddingBottom: 10,
@@ -803,15 +730,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   presetBtnActive: {
-    backgroundColor: 'rgba(16, 185, 129, 0.16)',
-    borderColor: SAGE_GREEN,
+    backgroundColor: 'rgba(128, 128, 128, 0.16)',
+    borderColor: '#388C83',
   },
   presetBtnText: {
     fontSize: 11,
     fontWeight: '700',
   },
   presetBtnTextActive: {
-    color: SAGE_SOFT,
+    color: '#808080',
   },
   weekdayFilterRow: {
     flexDirection: 'row',
@@ -871,17 +798,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dayCellSelectedTrack: {
-    backgroundColor: 'rgba(16, 185, 129, 0.11)',
+    backgroundColor: 'rgba(128, 128, 128, 0.11)',
   },
   dayCellStartTrack: {
     borderTopLeftRadius: 12,
     borderBottomLeftRadius: 12,
-    backgroundColor: 'rgba(16, 185, 129, 0.18)',
+    backgroundColor: 'rgba(128, 128, 128, 0.18)',
   },
   dayCellEndTrack: {
     borderTopRightRadius: 12,
     borderBottomRightRadius: 12,
-    backgroundColor: 'rgba(16, 185, 129, 0.18)',
+    backgroundColor: 'rgba(128, 128, 128, 0.18)',
   },
   dayCellCircle: {
     width: 26,
@@ -891,21 +818,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   dayCellCircleHighlighted: {
-    backgroundColor: 'rgba(16, 185, 129, 0.25)',
+    backgroundColor: 'rgba(128, 128, 128, 0.25)',
   },
   dayCellCircleEndpoint: {
-    backgroundColor: SAGE_GREEN,
+    backgroundColor: '#62626A',
   },
   dayCellCurrentDay: {
     borderWidth: 1,
-    borderColor: '#0A84FF',
+    borderColor: '#C56D3A',
   },
   dayCellNum: {
     fontSize: 11,
     fontWeight: '500',
   },
   dayCellNumSelected: {
-    color: SAGE_SOFT,
+    color: '#808080',
     fontWeight: '700',
   },
   dayCellNumEndpoint: {
@@ -927,7 +854,7 @@ const styles = StyleSheet.create({
   rangeCountText: {
     fontSize: 11,
     fontWeight: '800',
-    color: SAGE_SOFT,
+    color: '#808080',
   },
   footerBar: {
     paddingTop: 10,

@@ -33,7 +33,7 @@
           "widgets": [
             {
               "name": "TodayWidget",
-              "label": "Dayfule Today",
+              "label": "Today",
               "minWidth": "180dp",
               "minHeight": "100dp",
               "targetCellWidth": 4,
@@ -47,7 +47,8 @@
       ],
       "expo-sharing",
       "expo-notifications",
-      "./plugins/withWakeAlarm"
+      "./plugins/withWakeAlarm",
+      "./plugins/withAppBlock"
     ],
     "experiments": {
       "typedRoutes": true

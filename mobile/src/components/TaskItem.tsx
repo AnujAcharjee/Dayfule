@@ -27,11 +27,11 @@ export const TaskItem: React.FC<TaskItemProps> = React.memo(({
   const getPriorityColor = () => {
     switch (task.priority) {
       case 'high':
-        return '#AF52DE';
+        return '#9B76C1';
       case 'low':
-        return '#00C7BE';
+        return '#3B938D';
       default:
-        return '#FF9500';
+        return '#82828A';
     }
   };
 
@@ -93,7 +93,7 @@ export const TaskItem: React.FC<TaskItemProps> = React.memo(({
                 ? '#2ECC71'
                 : isFrozen
                 ? colors.textMuted
-                : priorityColor,
+                : colors.textSecondary,
               backgroundColor: isCompleted ? '#2ECC71' : 'transparent',
               opacity: isFrozen && !isCompleted ? 0.55 : 1,
             },

@@ -26,7 +26,7 @@ export const ActivePlansList: React.FC<ActivePlansListProps> = ({
   onCreateNew,
   refreshTrigger = 0,
 }) => {
-  const { colors } = useTheme();
+  const { colors, button } = useTheme();
   const [plans, setPlans] = useState<PlanSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -93,7 +93,7 @@ export const ActivePlansList: React.FC<ActivePlansListProps> = ({
   if (loading) {
     return (
       <View style={styles.centerBox}>
-        <ActivityIndicator size="small" color="#10B981" />
+        <ActivityIndicator size="small" color={colors.textSecondary} />
       </View>
     );
   }
@@ -102,16 +102,16 @@ export const ActivePlansList: React.FC<ActivePlansListProps> = ({
     return (
       <View style={[styles.emptyCard, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
         <View style={styles.emptyIconCircle}>
-          <MaterialCommunityIcons name="calendar-range" size={26} color="#10B981" />
+          <MaterialCommunityIcons name="calendar-range" size={26} color={colors.textSecondary} />
         </View>
         <Text style={[styles.emptyTitle, { color: colors.text }]}>No multi-day plans yet</Text>
         <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
           Schedule a 1-week workout, study sprint, or daily habit once and track or remove it cleanly here.
         </Text>
         {onCreateNew && (
-          <TouchableOpacity activeOpacity={0.85} style={styles.createBtn} onPress={onCreateNew}>
-            <MaterialCommunityIcons name="plus" size={16} color="#FFFFFF" />
-            <Text style={styles.createBtnText}>Create 1-Week Plan</Text>
+          <TouchableOpacity activeOpacity={0.85} style={[styles.createBtn, button]} onPress={onCreateNew}>
+            <MaterialCommunityIcons name="plus" size={16} color={colors.text} />
+            <Text style={[styles.createBtnText, { color: colors.text }]}>Create 1-Week Plan</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -122,7 +122,7 @@ export const ActivePlansList: React.FC<ActivePlansListProps> = ({
     <View style={styles.listContainer}>
       {plans.map((plan) => {
         const pColor =
-          plan.priority === 'high' ? '#AF52DE' : plan.priority === 'low' ? '#00C7BE' : '#FF9500';
+          plan.priority === 'high' ? '#9B76C1' : plan.priority === 'low' ? '#3B938D' : '#82828A';
         const pct =
           plan.totalCount > 0 ? Math.round((plan.completedCount / plan.totalCount) * 100) : 0;
         const isRemoving = removingId === plan.id;
@@ -185,8 +185,7 @@ export const ActivePlansList: React.FC<ActivePlansListProps> = ({
                     styles.progressFill,
                     {
                       width: `${Math.max(pct, plan.completedCount > 0 ? 6 : 0)}%`,
-                      backgroundColor: '#10B981',
-                    },
+                                      },
                   ]}
                 />
               </View>
@@ -237,7 +236,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#10B981',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,

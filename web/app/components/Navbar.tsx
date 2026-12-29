@@ -19,7 +19,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 bg-[var(--page-bg)] border-b border-[var(--rule)]">
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-12 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
         <a href="#top" className="flex items-center gap-2 sm:gap-3 touch-target shrink-0">
           <Image
             src="/icon.png"
@@ -54,15 +54,15 @@ export function Navbar() {
             onClick={toggleTheme}
             aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
             title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
-            className="touch-target w-9 sm:w-11 rounded-lg border border-[var(--rule)] inline-flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface)] transition-colors shadow-sm"
+            className="h-8 w-8 sm:h-10 sm:w-10 rounded-lg border border-[var(--rule)] inline-flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface)] transition-colors shadow-sm"
           >
-            {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            {theme === 'dark' ? <Sun size={14} className="sm:w-4 sm:h-4" /> : <Moon size={14} className="sm:w-4 sm:h-4" />}
           </button>
 
           <ApkDownloadButton
-            className="touch-target px-2.5 sm:px-4 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap"
+            className="h-8 px-2.5 sm:h-10 sm:px-4 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-[11px] sm:text-sm inline-flex items-center gap-1 sm:gap-1.5 hover:opacity-90 transition-opacity shadow-sm whitespace-nowrap"
           >
-            <ArrowDownToLine size={14} className="shrink-0" />
+            <ArrowDownToLine size={13} className="shrink-0 sm:w-3.5 sm:h-3.5" />
             <span className="sm:hidden">Get APK</span>
             <span className="hidden sm:inline">Download APK</span>
           </ApkDownloadButton>
@@ -73,9 +73,9 @@ export function Navbar() {
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-nav"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="md:hidden touch-target w-9 rounded-lg border border-[var(--rule)] inline-flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface)] transition-colors shadow-sm"
+            className="md:hidden h-8 w-8 rounded-lg border border-[var(--rule)] inline-flex items-center justify-center text-[var(--text)] hover:bg-[var(--surface)] transition-colors shadow-sm"
           >
-            {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+            {mobileMenuOpen ? <X size={16} /> : <Menu size={16} />}
           </button>
         </div>
       </div>

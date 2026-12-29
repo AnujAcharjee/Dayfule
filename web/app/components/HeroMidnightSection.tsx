@@ -3,7 +3,6 @@
 'use client';
 
 import React from 'react';
-import { LockKeyhole } from 'lucide-react';
 
 type TrackerDayStatus = 'done' | 'partial' | 'missed' | 'break';
 
@@ -82,7 +81,7 @@ export function HeroMidnightSection() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16">
         <div className="grid grid-cols-1 gap-y-4 sm:gap-y-5 lg:grid-cols-12 lg:grid-rows-[1fr_auto_auto_1fr] lg:gap-x-12 lg:gap-y-0 items-center">
           <div className="lg:col-span-6 lg:col-start-1 lg:row-start-2 space-y-4 sm:space-y-5">
-            <div className="text-xs sm:text-sm font-medium text-[var(--muted)]">
+            <div className="text-xs sm:text-base font-medium text-[var(--muted)]">
               New year, new resolutions.
             </div>
 
@@ -323,24 +322,12 @@ export function HeroMidnightSection() {
             </div>
           </div>
 
-          <div className="lg:col-span-6 lg:col-start-1 lg:row-start-3 lg:mt-5 space-y-4 sm:space-y-5">
+          <div className="lg:col-span-6 lg:col-start-1 lg:row-start-3 lg:mt-5">
             <p className="text-lg sm:text-2xl leading-snug max-w-2xl">
               <span className="font-serif-italic text-xl sm:text-3xl text-[var(--accent)]">
-                The New Year excitement fades. Your goals are still there.
-              </span>{' '}
-              Dayfule helps you plan each day and see your progress across the year.
+                The excitement wears off. Your goals are still there.
+              </span>
             </p>
-            <div className="flex w-fit max-w-full items-center gap-3 border-t border-[var(--rule)] pt-3.5">
-              <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--rule)] text-[var(--accent)]">
-                <LockKeyhole size={16} aria-hidden="true" />
-              </div>
-              <div className="space-y-0.5">
-                <p className="text-sm font-semibold text-[var(--text)]">Your data stays on your phone.</p>
-                <p className="text-xs leading-relaxed text-[var(--muted)]">
-                  Fully offline. No sign-in or tracking.
-                </p>
-              </div>
-            </div>
           </div>
         </div>
       </div>
