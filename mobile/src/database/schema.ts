@@ -44,6 +44,13 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
       date_str TEXT PRIMARY KEY NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS app_block_schedules (
+      id INTEGER PRIMARY KEY,
+      starts_at INTEGER NOT NULL,
+      ends_at INTEGER NOT NULL CHECK (ends_at > starts_at),
+      packages_json TEXT NOT NULL
+    );
   `);
 
   const version = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');

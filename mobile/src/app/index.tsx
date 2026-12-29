@@ -24,6 +24,7 @@ import { StretchTaskModal } from '@/components/StretchTaskModal';
 import { TaskEditorModal, TaskRepeatOption } from '@/components/TaskEditorModal';
 import { WakeAlarmModal } from '@/components/WakeAlarmModal';
 import { WakeAlarmRinging } from '@/components/WakeAlarmRinging';
+import { AppBlockModal } from '@/components/AppBlockModal';
 import { syncTodayWidget } from '@/widgets/widgetManager';
 import { AppWalkthrough } from '@/components/AppWalkthrough';
 import { importTodayCalendar } from '@/utils/deviceCalendar';
@@ -81,6 +82,7 @@ export default function IndexScreen() {
   const [plannerInitialTab, setPlannerInitialTab] = useState<'create' | 'manage'>('create');
   const [quickAddTodayVisible, setQuickAddTodayVisible] = useState<boolean>(false);
   const [isWakeAlarmModalVisible, setIsWakeAlarmModalVisible] = useState<boolean>(false);
+  const [isAppBlockModalVisible, setIsAppBlockModalVisible] = useState(false);
   const [dockCollapsed, setDockCollapsed] = useState<boolean>(false);
   const [ringingAlarm, setRingingAlarm] = useState<WakeAlarm | null>(null);
 
@@ -460,7 +462,7 @@ export default function IndexScreen() {
         />
       )}
 
-      {/* Floating Action Buttons: Plan, Today, Alarm Clock + thin blue side-pull toggle */}
+      {/* Collapsible home shortcuts */}
       <View style={styles.floatingActionsRow}>
         {!dockCollapsed && (
           <>
@@ -487,7 +489,7 @@ export default function IndexScreen() {
 
             <TouchableOpacity
               style={[
-                styles.floatingAlarmBtn,
+                styles.floatingIconBtn,
                 {
                   backgroundColor: colors.surface,
                   borderColor: colors.surfaceBorder,
@@ -495,10 +497,22 @@ export default function IndexScreen() {
               ]}
               activeOpacity={0.85}
               onPress={() => setIsWakeAlarmModalVisible(true)}
+              accessibilityRole="button"
               accessibilityLabel="Wake Up Alarm"
             >
               <MaterialCommunityIcons name="alarm" size={20} color={colors.text} />
             </TouchableOpacity>
+            {Platform.OS === 'android' && (
+              <TouchableOpacity
+                style={[styles.floatingIconBtn, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}
+                activeOpacity={0.85}
+                onPress={() => setIsAppBlockModalVisible(true)}
+                accessibilityRole="button"
+                accessibilityLabel="App Block"
+              >
+                <MaterialCommunityIcons name="cancel" size={20} color={colors.text} />
+              </TouchableOpacity>
+            )}
           </>
         )}
 
@@ -566,6 +580,10 @@ export default function IndexScreen() {
         onClose={() => setIsWakeAlarmModalVisible(false)}
       />
 
+      {Platform.OS === 'android' && isAppBlockModalVisible && (
+        <AppBlockModal onClose={() => setIsAppBlockModalVisible(false)} />
+      )}
+
       <WakeAlarmRinging
         alarm={ringingAlarm}
         onStop={async () => {
@@ -619,7 +637,7 @@ const styles = StyleSheet.create({
     borderRadius: 1,
     backgroundColor: '#0A84FF',
   },
-  floatingAlarmBtn: {
+  floatingIconBtn: {
     width: 42,
     height: 42,
     borderRadius: 21,
