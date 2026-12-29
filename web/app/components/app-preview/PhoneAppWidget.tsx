@@ -3,19 +3,19 @@
 import React from 'react';
 import { Bell, Check, Eye, EyeOff, Smartphone } from 'lucide-react';
 import { CAMPAIGN } from '../../campaign';
-import { calcDayStats, useDemo } from '../../state/demoStore';
+import { calcDayStats, orderedTasks, useDemo } from '../../state/demoStore';
 
 export function PhoneAppWidget({ onOpenApp }: { onOpenApp?: () => void }) {
   const { state, dispatch } = useDemo();
   const isDark = state.demoTheme === 'dark';
-  const tasks = state.tasksByDate[CAMPAIGN.demoDate] ?? [];
+  const tasks = orderedTasks(state.tasksByDate[CAMPAIGN.demoDate] ?? []);
   const mode = state.dayModes[CAMPAIGN.demoDate] ?? 'normal';
   const stats = calcDayStats(tasks, mode);
 
   const surfaceBg = isDark ? 'bg-[#101014] text-zinc-100' : 'bg-[#F3F4F6] text-zinc-900';
   const cardCls = isDark
-    ? 'bg-[#121214] border-[#2C2C36] hover:border-[#FF6D00]/50'
-    : 'bg-white border-[#D6DCE5] hover:border-[#FF6D00]/60';
+    ? 'bg-[#121216] border-[#272732]'
+    : 'bg-[#F8F9FA] border-[#E5E7EB]';
   const controlBg = isDark
     ? 'bg-[#1A1A20] border-[#2C2C36] text-zinc-100'
     : 'bg-white border-[#D6DCE5] text-zinc-900';
@@ -66,8 +66,7 @@ export function PhoneAppWidget({ onOpenApp }: { onOpenApp?: () => void }) {
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-extrabold text-[#FF6D00] tracking-tight">DAYFULE</span>
-            <span className={`text-[10px] ${mutedText}`}>· Jan 8</span>
+            <span className="text-[13px] font-bold">Today</span>
           </div>
 
           {mode === 'break' ? (
@@ -84,18 +83,18 @@ export function PhoneAppWidget({ onOpenApp }: { onOpenApp?: () => void }) {
                 isDark ? 'bg-[#1C1C22] border-[#32323E]' : 'bg-[#F1F5F9] border-[#CBD5E1]'
               }`}
             >
-              {stats.pct}% ({stats.completedCount}/{stats.totalCount})
+              {stats.totalCount ? Math.round(stats.completedCount / stats.totalCount * 100) : 0}% ({stats.completedCount}/{stats.totalCount})
             </span>
           )}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="max-h-36 overflow-y-auto space-y-1.5">
           {mode === 'break' ? (
             <div className={`text-[10.5px] ${mutedText}`}>Break Day active. No tasks shown.</div>
           ) : tasks.length === 0 ? (
             <div className={`text-[10.5px] ${mutedText}`}>No tasks added for Jan 8 yet.</div>
           ) : (
-            tasks.slice(0, 4).map((task) => (
+            tasks.map((task) => (
               <div key={task.id} className="flex items-center gap-2 text-[10.5px]">
                 <span
                   className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
@@ -119,7 +118,7 @@ export function PhoneAppWidget({ onOpenApp }: { onOpenApp?: () => void }) {
                         : 'text-zinc-900'
                   }`}
                 >
-                  {state.widgetPrivate ? 'Task' : task.title}
+                  {state.widgetPrivate ? 'Task' : task.isCalendarEvent ? 'Calendar event' : task.title}
                 </span>
               </div>
             ))
@@ -128,7 +127,7 @@ export function PhoneAppWidget({ onOpenApp }: { onOpenApp?: () => void }) {
       </button>
 
       {/* Privacy & Local Reminder Controls */}
-      <div className="space-y-1.5">
+      <div className="max-h-36 overflow-y-auto space-y-1.5">
         <button
           type="button"
           onClick={() => dispatch({ type: 'TOGGLE_WIDGET_PRIVACY' })}

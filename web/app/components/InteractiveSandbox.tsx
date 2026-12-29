@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Check, RotateCcw } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { CAMPAIGN } from '../campaign';
 import { DemoProvider, useDemo } from '../state/demoStore';
 import { DayfulePhoneApp, PhoneAppScreen } from './app-preview/DayfulePhoneApp';
@@ -16,7 +16,7 @@ interface MissionItem {
 
 function InteractiveSandboxContent() {
   const { state, dispatch, selectedResolution } = useDemo();
-  const [phoneScreen, setPhoneScreen] = useState<PhoneAppScreen>('calendar');
+  const [phoneScreen, setPhoneScreen] = useState<PhoneAppScreen>('today');
 
   const jan8Tasks = useMemo(
     () => state.tasksByDate[CAMPAIGN.demoDate] ?? [],
@@ -28,21 +28,21 @@ function InteractiveSandboxContent() {
     {
       id: 'complete-goal',
       label: `Complete "${selectedResolution.title}" on Jan 8`,
-      hint: 'Tap 8 or Today',
+      hint: 'Tap the task on Today',
       autoCompleted: resDoneOnJan8,
-      targetScreen: 'day',
+      targetScreen: 'today',
     },
     {
       id: 'add-task',
-      label: 'Add a task with Low, Mid, or High priority',
-      hint: 'Tap + Add Task',
+      label: 'Add a task with Low, Medium, or High priority',
+      hint: 'Tap Add task',
       autoCompleted: state.interactions.addedTask,
-      targetScreen: 'day',
+      targetScreen: 'today',
     },
     {
       id: 'save-plan',
       label: 'Save a multi-day schedule in Task Planner',
-      hint: 'Tap green Plan',
+      hint: 'Tap Plan',
       autoCompleted: state.interactions.savedPlan,
       targetScreen: 'planner',
     },
@@ -56,48 +56,39 @@ function InteractiveSandboxContent() {
     {
       id: 'schedule-alarm',
       label: 'Schedule a wake-up alarm',
-      hint: 'Tap the alarm icon',
-      autoCompleted: Object.keys(state.wakeAlarms).length > 0,
+      hint: 'Tap Alarm',
+      autoCompleted: Object.values(state.wakeAlarms).some(alarm => alarm.taskId !== 'jan8-wake'),
       targetScreen: 'alarm',
     },
     {
-      id: 'theme-or-dock',
-      label: 'Switch Light/Dark theme or shrink the side-pull bar',
-      hint: 'Tap sun/moon or blue tab',
-      autoCompleted: state.interactions.toggledThemeOrDock,
+      id: 'schedule-block',
+      label: 'Schedule a block for a sample app',
+      hint: 'Tap App Block',
+      autoCompleted: state.interactions.savedBlock,
+      targetScreen: 'app-block',
+    },
+    {
+      id: 'theme',
+      label: 'Switch between light and dark mode',
+      hint: 'Open Settings and tap Dark mode',
+      autoCompleted: state.interactions.toggledTheme,
       targetScreen: 'calendar',
     },
   ];
 
   const completedTotal = missions.filter((m) => m.autoCompleted).length;
 
-  const handleReset = () => {
-    setPhoneScreen('calendar');
-    dispatch({ type: 'RESET_DEMO' });
-  };
-
   return (
     <section id="interactive-demo" className="scroll-mt-24 border-b border-[var(--rule)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-20">
         {/* Section Heading */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--rule)] pb-4 sm:pb-5 mb-6 sm:mb-8">
-          <div>
-            <h2 className="font-display text-3xl sm:text-5xl uppercase leading-[0.95]">
-              Try it for yourself.
-            </h2>
-            <p className="text-sm sm:text-base text-[var(--muted)] mt-1.5 sm:mt-2">
-              Try these actions directly inside the phone. Completed steps check off automatically.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleReset}
-            className="touch-target px-4 rounded-lg border border-[var(--rule)] bg-[var(--surface)] text-xs font-mono-date font-bold inline-flex items-center gap-2 hover:border-[var(--text)] transition-colors self-start sm:self-auto shadow-sm"
-          >
-            <RotateCcw size={13} />
-            <span>Reset example</span>
-          </button>
+        <div className="mb-6 sm:mb-8">
+          <h2 className="font-display text-3xl sm:text-5xl uppercase leading-[0.95]">
+            Try it for yourself.
+          </h2>
+          <p className="text-sm sm:text-base text-[var(--muted)] mt-1.5 sm:mt-2">
+            Try these actions directly inside the phone. Completed steps check off automatically.
+          </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-12 items-center">

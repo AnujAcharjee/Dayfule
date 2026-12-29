@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { CAMPAIGN } from '../../campaign';
-import { calcDayStats, DayMode, DemoTask, TaskPriority, useDemo } from '../../state/demoStore';
+import { calcDayStats, orderedTasks, DayMode, DemoTask, TaskPriority, useDemo } from '../../state/demoStore';
 import { ProgressRingSvg } from './ProgressRingSvg';
 
 interface PhoneAppDaySheetProps {
@@ -46,8 +46,8 @@ export function PhoneAppDaySheet({
   const { state, dispatch } = useDemo();
   const isDark = state.demoTheme === 'dark';
   const activeDate = dateStr ?? state.selectedDate;
-  const tasks = state.tasksByDate[activeDate] ?? [];
-  const isFrozen = activeDate < CAMPAIGN.demoDate && !state.wakeAlarms[activeDate];
+  const tasks = orderedTasks(state.tasksByDate[activeDate] ?? []);
+  const isFrozen = activeDate < CAMPAIGN.demoDate;
   const dayMode = state.dayModes[activeDate] ?? 'normal';
   const stats = calcDayStats(tasks, dayMode);
 
@@ -175,13 +175,13 @@ export function PhoneAppDaySheet({
               }`}
             >
               <Trophy size={10} />
-              <span>Exams</span>
+              <span>Exam</span>
             </button>
             {dayMode !== 'break' && (
               <button
                 type="button"
                 onClick={() => setShowAddForm((v) => !v)}
-                className="px-2 py-1 rounded-lg bg-[#0A84FF] text-white text-[10px] font-bold inline-flex items-center gap-0.5"
+                className="px-2 py-1 rounded-lg border border-current/15 bg-current/5 text-[10px] font-bold inline-flex items-center gap-0.5"
               >
                 <Plus size={10} />
                 <span>Add Task</span>
@@ -192,7 +192,7 @@ export function PhoneAppDaySheet({
           <button
             type="button"
             onClick={() => dispatch({ type: 'SELECT_DATE', dateStr: CAMPAIGN.demoDate })}
-            className="px-2.5 py-1 rounded-lg bg-[#0A84FF] text-white text-[10px] font-bold"
+            className="px-2.5 py-1 rounded-lg border border-current/15 bg-current/5 text-[10px] font-bold"
           >
             Open Today
           </button>
@@ -248,19 +248,19 @@ export function PhoneAppDaySheet({
                   onClick={() => setNewPriority(p)}
                   className={`px-1.5 py-0.5 rounded text-[9px] font-semibold border ${
                     newPriority === p
-                      ? 'border-[#0A84FF] text-[#0A84FF]'
+                      ? 'border-[#0D9488] text-[#0D9488]'
                       : isDark
                         ? 'border-zinc-700 text-zinc-400'
                         : 'border-zinc-300 text-zinc-600'
                   }`}
                 >
-                  {p === 'low' ? 'Low 0.5×' : p === 'normal' ? 'Mid 1×' : 'High 1.5×'}
+                  {p === 'low' ? 'Low 0.5×' : p === 'normal' ? 'Medium 1×' : 'High 1.5×'}
                 </button>
               ))}
             </div>
             <button
               type="submit"
-              className="px-2.5 py-1 rounded bg-[#0A84FF] text-white text-[10px] font-bold"
+              className="px-2.5 py-1 rounded border border-current/15 bg-current/5 text-[10px] font-bold"
             >
               Save
             </button>
@@ -272,7 +272,7 @@ export function PhoneAppDaySheet({
       <div className={`flex-1 min-h-0 flex flex-col gap-1.5 ${scrollable ? 'overflow-y-auto phone-scroll pr-0.5' : 'overflow-hidden'}`}>
         <div className="flex items-center justify-between px-0.5 text-[9.5px] font-bold uppercase tracking-wider">
           <span className={muted}>
-            Tasks ({stats.completedCount}/{stats.totalCount})
+            {stats.completedCount} of {stats.totalCount} tasks done
           </span>
           {stats.totalCount > 0 && stats.progress >= 0.999 ? (
             <span className="inline-flex items-center gap-1 text-emerald-400">
@@ -280,7 +280,7 @@ export function PhoneAppDaySheet({
             </span>
           ) : (
             <span className="text-emerald-400">
-              {stats.totalWeight > 0 ? `${stats.completedWeight}/${stats.totalWeight} wt` : ''}
+              {stats.totalWeight > 0 ? `Weighted ${stats.pct}%` : ''}
             </span>
           )}
         </div>
@@ -337,7 +337,7 @@ export function PhoneAppDaySheet({
                       onBlur={() => commitEdit(task)}
                       onKeyDown={(e) => e.key === 'Enter' && commitEdit(task)}
                       autoFocus
-                      className="w-full text-[11px] bg-transparent border-b border-[#0A84FF] outline-none"
+                      className="w-full text-[11px] bg-transparent border-b border-[#0D9488] outline-none"
                     />
                   ) : (
                     <div className="flex items-center gap-1.5">
@@ -356,7 +356,7 @@ export function PhoneAppDaySheet({
                             backgroundColor: `${PRIORITY_COLOR[task.priority]}1F`,
                           }}
                         >
-                          {task.priority === 'high' ? 'HIGH 1.5×' : 'LOW 0.5×'}
+                          {task.priority === 'high' ? 'HIGH' : 'LOW'}
                         </span>
                       )}
                     </div>

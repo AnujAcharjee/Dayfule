@@ -3,31 +3,30 @@
 import React, { useState } from 'react';
 import {
   AlarmClock,
+  Ban,
   BadgeCheck,
   CalendarRange,
   ChevronLeft,
   ChevronRight,
   Flame,
-  LayoutGrid,
-  Menu,
-  Moon,
-  Plus,
+  CalendarDays,
+  Settings,
+  CircleCheck,
   Sparkles,
-  Sun,
-  Target,
-  Zap,
 } from 'lucide-react';
 import { CAMPAIGN } from '../../campaign';
 import { calcDayStats, useDemo } from '../../state/demoStore';
 import { DeviceFrame } from '../DeviceFrame';
+import { PhoneAppToday } from './PhoneAppToday';
 import { PhoneAppAlarm } from './PhoneAppAlarm';
+import { PhoneAppBlock } from './PhoneAppBlock';
 import { PhoneAppDaySheet } from './PhoneAppDaySheet';
 import { PhoneAppMenu } from './PhoneAppMenu';
 import { PhoneAppPlanner } from './PhoneAppPlanner';
 import { PhoneAppWidget } from './PhoneAppWidget';
 import { ProgressRingSvg } from './ProgressRingSvg';
 
-export type PhoneAppScreen = 'calendar' | 'day' | 'planner' | 'alarm' | 'widget' | 'calendar-import';
+export type PhoneAppScreen = 'today' | 'calendar' | 'day' | 'planner' | 'alarm' | 'widget' | 'calendar-import' | 'app-block';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTH_NAMES = [
@@ -61,8 +60,7 @@ export function DayfulePhoneApp({
   className = '',
 }: DayfulePhoneAppProps) {
   const { state, dispatch } = useDemo();
-  const [internalScreen, setInternalScreen] = useState<PhoneAppScreen>('calendar');
-  const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [internalScreen, setInternalScreen] = useState<PhoneAppScreen>('today');
   const [menuOpen, setMenuOpen] = useState(false);
 
   const activeScreen = screen ?? internalScreen;
@@ -79,12 +77,14 @@ export function DayfulePhoneApp({
   const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
   const totalYearDays = isLeap ? 366 : 365;
   const elapsedDays = year === 2027 ? 8 : year < 2027 ? totalYearDays : 0;
-  const elapsedPct = Math.round((elapsedDays / totalYearDays) * 100);
+  const elapsedPct = (elapsedDays / totalYearDays) * 100;
 
   const jan8Tasks = state.tasksByDate[CAMPAIGN.demoDate] ?? [];
   const jan8Mode = state.dayModes[CAMPAIGN.demoDate] ?? 'normal';
   const jan8Stats = calcDayStats(jan8Tasks, jan8Mode);
 
+  let yearTasks = 0;
+  let yearDone = 0;
   let totalWeight = 0;
   let completedWeight = 0;
   let perfectDays = 0;
@@ -92,6 +92,8 @@ export function DayfulePhoneApp({
     if (!dateStr.startsWith(`${year}-`)) continue;
     const mode = state.dayModes[dateStr] ?? 'normal';
     const stats = calcDayStats(tasks, mode);
+    yearTasks += stats.totalCount;
+    yearDone += stats.completedCount;
     totalWeight += stats.totalWeight;
     completedWeight += stats.completedWeight;
     if (stats.totalCount > 0 && stats.progress >= 0.999) {
@@ -120,55 +122,35 @@ export function DayfulePhoneApp({
           { name: MONTH_NAMES[1], idx: 1 },
         ];
 
-  const tasksRemaining = Math.max(0, jan8Stats.totalCount - jan8Stats.completedCount);
+  const pages = [
+    ['today', 'Today', CircleCheck], ['calendar', 'Calendar', CalendarDays],
+    ['planner', 'Plan', CalendarRange], ['alarm', 'Alarm', AlarmClock], ['app-block', 'App Block', Ban],
+  ] as const;
+  const currentPage = activeScreen === 'day' || activeScreen === 'calendar-import' ? 'calendar' : activeScreen;
+  const title = pages.find(([key]) => key === currentPage)?.[1];
 
   return (
     <DeviceFrame className={className}>
       {activeScreen === 'widget' ? (
-        <PhoneAppWidget onOpenApp={() => setScreen('calendar')} />
+        <PhoneAppWidget onOpenApp={() => setScreen('today')} />
       ) : (
         <div className="flex-1 min-h-0 flex flex-col px-3 pb-2 gap-2 relative overflow-hidden">
-          {/* App Header */}
-          <div className="flex items-center justify-between pt-0.5 shrink-0">
-            <span className="text-[19px] font-extrabold tracking-tight text-[#FF6D00]">
-              Dayfule
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => dispatch({ type: 'TOGGLE_COMPACT' })}
-                aria-label="Toggle compact calendar"
-                aria-pressed={state.compactView}
-                className={`w-7 h-7 rounded-full border flex items-center justify-center ${iconBtn}`}
-              >
-                <LayoutGrid size={12} />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  dispatch({
-                    type: 'SET_DEMO_THEME',
-                    theme: isDark ? 'light' : 'dark',
-                  })
-                }
-                aria-label="Toggle app preview theme"
-                className={`w-7 h-7 rounded-full border flex items-center justify-center ${iconBtn}`}
-              >
-                {isDark ? <Sun size={12} /> : <Moon size={12} />}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMenuOpen((v) => !v)}
-                aria-label="Open Dayfule menu"
-                aria-expanded={menuOpen || activeScreen === 'calendar-import'}
-                className={`relative w-7 h-7 rounded-full border flex items-center justify-center ${iconBtn}`}
-              >
-                <Menu size={12} />
-                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              </button>
-            </div>
-          </div>
+          <header className="flex items-center justify-between shrink-0 pt-1">
+            <h3 className="text-[22px] font-bold tracking-tight">{title}</h3>
+            <button type="button" onClick={() => setMenuOpen(true)} aria-label="Open settings"
+              className={`size-9 rounded-full border grid place-items-center ${cardBg}`}>
+              <Settings size={18} />
+            </button>
+          </header>
 
+          {currentPage === 'today' && <PhoneAppToday />}
+          {currentPage === 'planner' && <PhoneAppPlanner />}
+          {currentPage === 'alarm' && <PhoneAppAlarm onViewDay={dateStr => {
+            dispatch({ type: 'SELECT_DATE', dateStr });
+            setScreen('day');
+          }} />}
+          {currentPage === 'app-block' && <PhoneAppBlock />}
+          {currentPage === 'calendar' && <>
           {/* Year Switcher */}
           <div className="flex flex-col items-center gap-1 shrink-0">
             <div className="w-full flex items-center justify-between px-1">
@@ -183,7 +165,7 @@ export function DayfulePhoneApp({
               <div className="text-center">
                 <div className="text-[20px] font-extrabold leading-none">{year}</div>
                 <div className={`text-[9px] mt-0.5 ${muted}`}>
-                  {elapsedPct}% elapsed · {elapsedDays}/{totalYearDays} days
+                  {elapsedPct.toFixed(2)}% elapsed · {elapsedDays}/{totalYearDays} days
                   {isLeap ? ' (leap)' : ''}
                 </div>
               </div>
@@ -202,73 +184,40 @@ export function DayfulePhoneApp({
                 isDark ? 'bg-[#22222A]' : 'bg-zinc-200'
               }`}
             >
-              <div className="h-full bg-[#0A84FF]" style={{ width: `${Math.max(4, elapsedPct)}%` }} />
+              <div className="h-full bg-[#D65B20]" style={{ width: `${Math.max(4, elapsedPct)}%` }} />
             </div>
           </div>
 
+          <p className={`text-[11px] ${muted}`}>{yearDone} of {yearTasks} tasks done</p>
           {/* 3 Stat Cards */}
           <div className="grid grid-cols-3 gap-1.5 shrink-0">
             <div className={`rounded-xl border px-2 py-1.5 text-center ${cardBg}`}>
               <div className="flex items-center justify-center gap-1 text-[13px] font-extrabold">
                 <span>{yearRate}%</span>
-                <BadgeCheck size={12} className="text-[#0A84FF]" />
+                <BadgeCheck size={12} className="text-teal-600" />
               </div>
-              <div className={`text-[8.5px] ${muted}`}>Task Success</div>
+              <div className={`text-[8.5px] ${muted}`}>Weighted progress</div>
             </div>
             <div className={`rounded-xl border px-2 py-1.5 text-center ${cardBg}`}>
               <div className="flex items-center justify-center gap-1 text-[13px] font-extrabold">
                 <span>{yearStreak}</span>
                 <Flame size={12} className="text-[#FF6D00]" />
               </div>
-              <div className={`text-[8.5px] ${muted}`}>Day Streak</div>
+              <div className={`text-[8.5px] ${muted}`}>Day streak</div>
             </div>
             <div className={`rounded-xl border px-2 py-1.5 text-center ${cardBg}`}>
               <div className="flex items-center justify-center gap-1 text-[13px] font-extrabold">
                 <span>{perfectDays}</span>
                 <Sparkles size={11} className="text-emerald-400" />
               </div>
-              <div className={`text-[8.5px] ${muted}`}>Perfect Days</div>
+              <div className={`text-[8.5px] ${muted}`}>Days completed</div>
             </div>
-          </div>
-
-          {/* Today Focus Banner */}
-          <div
-            className={`rounded-xl border px-2.5 py-2 flex items-center justify-between gap-2 shrink-0 ${cardBg}`}
-          >
-            <div className="w-6 h-6 rounded-lg bg-emerald-500/15 flex items-center justify-center shrink-0">
-              <Zap size={12} className="text-emerald-400" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="text-[11px] font-bold truncate">
-                {jan8Mode === 'break'
-                  ? 'Break Day Active'
-                  : tasksRemaining === 0 && jan8Stats.totalCount > 0
-                    ? 'All tasks done for Jan 8!'
-                    : `${tasksRemaining} ${tasksRemaining === 1 ? 'task' : 'tasks'} left on Jan 8`}
-              </div>
-              <div className={`text-[9px] truncate ${muted}`}>
-                {jan8Mode === 'break'
-                  ? 'Rest day protects your streak'
-                  : `${jan8Stats.completedCount}/${jan8Stats.totalCount} done · Weighted ${jan8Stats.pct}%`}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                dispatch({ type: 'SELECT_DATE', dateStr: CAMPAIGN.demoDate });
-                setScreen('day');
-              }}
-              aria-label="Open January 8 tasks"
-              className="w-6 h-6 rounded-full bg-[#0A84FF] text-white flex items-center justify-center shrink-0"
-            >
-              <Plus size={13} />
-            </button>
           </div>
 
           {/* Month Grids */}
           <div
             className={`flex-1 min-h-0 flex flex-col gap-2 ${
-              scrollable ? 'overflow-y-auto phone-scroll pr-0.5 pb-10' : 'overflow-hidden pb-9'
+              scrollable ? 'overflow-y-auto phone-scroll pr-0.5 pb-2' : 'overflow-hidden pb-9'
             }`}
           >
             {monthsToShow.map(({ name, idx }) => {
@@ -281,7 +230,7 @@ export function DayfulePhoneApp({
                   <div className="flex items-center justify-between mb-1.5">
                     <span className="text-[12px] font-bold">{name}</span>
                     {idx === 1 && isLeap && (
-                      <span className="text-[9px] font-mono-date text-[#0A84FF] font-semibold">
+                      <span className="text-[9px] font-mono-date text-teal-600 font-semibold">
                         29 DAYS · LEAP
                       </span>
                     )}
@@ -316,18 +265,18 @@ export function DayfulePhoneApp({
                           }}
                           aria-label={`${name} ${day}, ${year}`}
                           className={`rounded-full transition-transform hover:scale-110 ${
-                            isSelected ? 'ring-1 ring-[#0A84FF]' : ''
+                            isSelected ? 'ring-1 ring-zinc-500' : ''
                           }`}
                         >
                           <ProgressRingSvg
-                            size={state.compactView ? 18 : 25}
+                            size={25}
                             progress={stats.progress}
                             mode={mode}
                             dayNumber={day}
                             isToday={isToday}
                             isFrozen={isFrozen}
                             isDark={isDark}
-                            showCenterContent={!state.compactView}
+                            showCenterContent
                           />
                         </button>
                       );
@@ -338,58 +287,16 @@ export function DayfulePhoneApp({
             })}
           </div>
 
-          {/* Bottom Floating Dock + Side-Pull Shrink Tab */}
-          <div className="absolute bottom-1.5 right-0 flex items-center gap-1.5 z-10">
-            {!dockCollapsed && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setScreen('planner')}
-                  className="h-7 px-2.5 rounded-full bg-[#10B981] text-white text-[10px] font-bold inline-flex items-center gap-1 shadow-md"
-                >
-                  <CalendarRange size={11} />
-                  <span>Plan</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    dispatch({ type: 'SELECT_DATE', dateStr: CAMPAIGN.demoDate });
-                    setScreen('day');
-                  }}
-                  className="h-7 px-2.5 rounded-full bg-[#0A84FF] text-white text-[10px] font-bold inline-flex items-center gap-1 shadow-md"
-                >
-                  <Target size={11} />
-                  <span>Today</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setScreen('alarm')}
-                  aria-label="Open Wake Up Alarm"
-                  className={`w-7 h-7 rounded-full border flex items-center justify-center shadow-md ${iconBtn}`}
-                >
-                  <AlarmClock size={12} />
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setDockCollapsed((v) => !v);
-                dispatch({ type: 'MARK_UI_TRIED' });
-              }}
-              aria-label={dockCollapsed ? 'Expand bottom actions' : 'Shrink bottom actions'}
-              className={`h-7 pl-1 pr-0.5 rounded-l-lg border border-r-0 border-[#0A84FF]/40 flex items-center gap-0.5 ${
-                isDark ? 'bg-[#121216]' : 'bg-[#F8F9FA]'
-              }`}
-            >
-              {dockCollapsed ? (
-                <ChevronLeft size={11} className="text-[#0A84FF]" />
-              ) : (
-                <ChevronRight size={11} className="text-[#0A84FF]" />
-              )}
-              <span className="w-[2px] h-3.5 rounded-full bg-[#0A84FF]" />
-            </button>
-          </div>
+          </>}
+          <nav aria-label="App pages" className="grid grid-cols-5 shrink-0 border-t border-current/10 pt-2">
+            {pages.map(([key, label, Icon]) => (
+              <button key={key} type="button" aria-current={currentPage === key ? 'page' : undefined}
+                onClick={() => setScreen(key)}
+                className={`flex flex-col items-center gap-1 text-[9px] whitespace-nowrap ${currentPage === key ? 'font-bold' : muted}`}>
+                <Icon size={18} />{label}
+              </button>
+            ))}
+          </nav>
 
           {(menuOpen || activeScreen === 'calendar-import') && (
             <PhoneAppMenu
@@ -399,13 +306,12 @@ export function DayfulePhoneApp({
                 if (activeScreen === 'calendar-import') setScreen('calendar');
                 else setMenuOpen(false);
               }}
-              openPlanner={() => setScreen('planner')}
               openWidget={() => setScreen('widget')}
             />
           )}
 
-          {/* Real App Bottom Sheets Overlaid Over Calendar */}
-          {(activeScreen === 'day' || activeScreen === 'planner' || activeScreen === 'alarm') && (
+
+          {(activeScreen === 'day') && (
             <div className="absolute inset-0 z-20 bg-black/60 flex flex-col justify-end pt-7">
               <div
                 className={`flex-1 min-h-0 rounded-t-2xl border-t flex flex-col overflow-hidden shadow-2xl ${sheetBg}`}
@@ -415,18 +321,6 @@ export function DayfulePhoneApp({
                     dateStr={sheetDate}
                     scrollable={true}
                     onClose={() => setScreen('calendar')}
-                  />
-                )}
-                {activeScreen === 'planner' && (
-                  <PhoneAppPlanner onClose={() => setScreen('calendar')} />
-                )}
-                {activeScreen === 'alarm' && (
-                  <PhoneAppAlarm
-                    onClose={() => setScreen('calendar')}
-                    onViewDay={(dateStr) => {
-                      dispatch({ type: 'SELECT_DATE', dateStr });
-                      setScreen('day');
-                    }}
                   />
                 )}
               </div>

@@ -6,6 +6,8 @@ import { DayMode } from '../../state/demoStore';
 
 interface ProgressRingSvgProps {
   size?: number;
+  strokeWidth?: number;
+  percentage?: boolean;
   progress: number; // 0 to 1
   mode?: DayMode;
   dayNumber?: number;
@@ -17,6 +19,8 @@ interface ProgressRingSvgProps {
 
 export function ProgressRingSvg({
   size = 32,
+  strokeWidth = 2.5,
+  percentage = false,
   progress,
   mode = 'normal',
   dayNumber,
@@ -26,7 +30,7 @@ export function ProgressRingSvg({
   showCenterContent = true,
 }: ProgressRingSvgProps) {
   const gradId = useId();
-  const r = (size - 5) / 2;
+  const r = size / 2 - strokeWidth;
   const cx = size / 2;
   const cy = size / 2;
   const c = 2 * Math.PI * r;
@@ -34,10 +38,9 @@ export function ProgressRingSvg({
   const isComplete = clamped >= 0.999 && mode === 'normal';
   const offset = c * (1 - clamped);
 
-  let ringStroke = '#10B981';
+  let ringStroke = '#DF804A';
   if (mode === 'break') ringStroke = '#FF8DA1';
   else if (mode === 'exam') ringStroke = '#FFD600';
-  else if (isToday && clamped < 0.999) ringStroke = '#0A84FF';
 
   const trackColor = isDark ? '#272732' : '#E2E8F0';
   const mutedText = isDark ? '#71717A' : '#64748B';
@@ -54,15 +57,15 @@ export function ProgressRingSvg({
             <stop offset="0%" stopColor="#FF595E" />
             <stop offset="25%" stopColor="#FFCA3A" />
             <stop offset="55%" stopColor="#2ECC71" />
-            <stop offset="80%" stopColor="#1982C4" />
-            <stop offset="100%" stopColor="#8AC926" />
+            <stop offset="80%" stopColor="#00C9FF" />
+            <stop offset="100%" stopColor="#AF52DE" />
           </linearGradient>
         </defs>
 
-        <circle cx={cx} cy={cy} r={r} fill="none" stroke={trackColor} strokeWidth={2.5} />
+        <circle cx={cx} cy={cy} r={r} fill="none" stroke={trackColor} strokeWidth={strokeWidth} />
 
         {(mode === 'break' || mode === 'exam') && (
-          <circle cx={cx} cy={cy} r={r} fill="none" stroke={ringStroke} strokeWidth={2.5} />
+          <circle cx={cx} cy={cy} r={r} fill="none" stroke={ringStroke} strokeWidth={strokeWidth} />
         )}
 
         {mode === 'normal' && clamped > 0 && (
@@ -71,8 +74,8 @@ export function ProgressRingSvg({
             cy={cy}
             r={r}
             fill="none"
-            stroke={isComplete ? `url(#${gradId})` : ringStroke}
-            strokeWidth={2.5}
+            stroke={isComplete || percentage ? `url(#${gradId})` : ringStroke}
+            strokeWidth={strokeWidth}
             strokeDasharray={c}
             strokeDashoffset={isComplete ? 0 : offset}
             strokeLinecap="round"
@@ -86,7 +89,7 @@ export function ProgressRingSvg({
           className="absolute inset-0 flex items-center justify-center text-[10px] font-mono-date font-semibold leading-none"
           style={{ color: isToday ? activeText : mutedText }}
         >
-          {mode === 'break' ? (
+          {percentage ? <strong>{Math.round(clamped * 100)}%</strong> : mode === 'break' ? (
             <Smile size={Math.round(size * 0.44)} strokeWidth={2.2} color="#FF8DA1" />
           ) : mode === 'exam' ? (
             <Trophy size={Math.round(size * 0.4)} strokeWidth={2.2} color="#FFD600" />

@@ -23,24 +23,40 @@ export interface DemoTask {
   isResolution?: boolean;
   isExamAuto?: boolean;
   isAlarmTask?: boolean;
+  isCalendarEvent?: boolean;
+}
+
+export interface DemoBlock {
+  start: string;
+  end: string;
+  apps: string[];
+}
+
+export function orderedTasks(tasks: DemoTask[]) {
+  const rank = { high: 0, normal: 1, low: 2 };
+  return [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed) || rank[a.priority] - rank[b.priority]);
 }
 
 export interface DemoState {
   resolutionId: ResolutionId;
   selectedDate: string;
   calendarYear: number;
-  compactView: boolean;
   demoTheme: DemoTheme;
   plannerPreset: PlannerPreset;
   widgetPrivate: boolean;
-  wakeAlarms: Record<string, { time: string; taskId: string }>;
+  wakeAlarms: Record<string, { time: string; taskId: string; priority: TaskPriority }>;
+  blocks: DemoBlock[];
+  focusId?: string;
+  permissions: Record<string, boolean>;
+  calendars: string[];
   dayModes: Record<string, DayMode>;
   tasksByDate: Record<string, DemoTask[]>;
   interactions: {
     addedTask: boolean;
     savedPlan: boolean;
+    savedBlock: boolean;
     toggledMode: boolean;
-    toggledThemeOrDock: boolean;
+    toggledTheme: boolean;
   };
 }
 
@@ -48,7 +64,6 @@ type Action =
   | { type: 'SET_RESOLUTION'; resolutionId: ResolutionId }
   | { type: 'SELECT_DATE'; dateStr: string }
   | { type: 'SET_YEAR'; year: number }
-  | { type: 'TOGGLE_COMPACT' }
   | { type: 'SET_DEMO_THEME'; theme: DemoTheme; syncOnly?: boolean }
   | { type: 'ADD_TASK'; dateStr: string; title: string; priority: TaskPriority; note?: string }
   | {
@@ -64,10 +79,14 @@ type Action =
   | { type: 'SET_DAY_MODE'; dateStr: string; mode: DayMode }
   | { type: 'SET_PLANNER_PRESET'; preset: PlannerPreset }
   | { type: 'SAVE_PLAN'; title: string; priority: TaskPriority; preset: PlannerPreset }
-  | { type: 'SET_WAKE_ALARMS'; dates: string[]; time: string; timeLabel: string; now: number }
-  | { type: 'CANCEL_WAKE_ALARM'; date: string }
+  | { type: 'SET_WAKE_ALARMS'; dates: string[]; time: string; timeLabel: string; priority: TaskPriority }
+  | { type: 'PERMISSION'; key: string }
+  | { type: 'IMPORT_CALENDARS'; ids: string[] }
+  | { type: 'SET_BLOCKS'; blocks: DemoBlock[] }
+  | { type: 'PIN_TASK'; taskId?: string }
+  | { type: 'MOVE_TASK'; taskId: string }
+  | { type: 'CANCEL_WAKE_ALARM'; key: string }
   | { type: 'TOGGLE_WIDGET_PRIVACY' }
-  | { type: 'MARK_UI_TRIED' }
   | { type: 'RESET_DEMO' };
 
 function makeResolutionOption(resolutionId: ResolutionId) {
@@ -170,18 +189,24 @@ function createInitialState(resolutionId: ResolutionId = 'read'): DemoState {
     resolutionId,
     selectedDate: CAMPAIGN.demoDate,
     calendarYear: CAMPAIGN.year,
-    compactView: false,
     demoTheme: 'dark',
     plannerPreset: '7d',
     widgetPrivate: false,
-    wakeAlarms: {},
+    permissions: { notifications: true, exact: true, screen: true, block: true, calendar: true },
+    calendars: [],
+    wakeAlarms: { [CAMPAIGN.demoDate + 'T06:30']: { time: '06:30', taskId: 'jan8-wake', priority: 'high' } },
+    blocks: [
+      { start: '2027-01-08T14:00', end: '2027-01-08T16:00', apps: ['Instagram', 'YouTube'] },
+      { start: '2027-01-08T19:00', end: '2027-01-08T21:00', apps: ['Reddit'] },
+    ],
     dayModes: buildInitialDayModes(),
     tasksByDate: buildSeededTasks(resolutionId),
     interactions: {
       addedTask: false,
       savedPlan: false,
+      savedBlock: false,
       toggledMode: false,
-      toggledThemeOrDock: false,
+      toggledTheme: false,
     },
   };
 }
@@ -286,8 +311,6 @@ function demoReducer(state: DemoState, action: Action): DemoState {
     case 'SET_YEAR':
       return { ...state, calendarYear: action.year };
 
-    case 'TOGGLE_COMPACT':
-      return { ...state, compactView: !state.compactView };
 
     case 'SET_DEMO_THEME':
       return {
@@ -295,13 +318,7 @@ function demoReducer(state: DemoState, action: Action): DemoState {
         demoTheme: action.theme,
         interactions: action.syncOnly
           ? state.interactions
-          : { ...state.interactions, toggledThemeOrDock: true },
-      };
-
-    case 'MARK_UI_TRIED':
-      return {
-        ...state,
-        interactions: { ...state.interactions, toggledThemeOrDock: true },
+          : { ...state.interactions, toggledTheme: true },
       };
 
     case 'ADD_TASK': {
@@ -377,7 +394,9 @@ function demoReducer(state: DemoState, action: Action): DemoState {
       if (action.mode === 'break') {
         // Confirming Break Day clears scheduled tasks on that date
         nextList = [];
-        delete wakeAlarms[action.dateStr];
+        for (const key of Object.keys(wakeAlarms)) {
+          if (key.startsWith(action.dateStr)) delete wakeAlarms[key];
+        }
       } else if (action.mode === 'exam') {
         const cleaned = current.filter((t) => !t.isExamAuto);
         const hasExam = current.some((t) => t.title.trim().toLowerCase() === 'exam');
@@ -460,45 +479,75 @@ function demoReducer(state: DemoState, action: Action): DemoState {
       };
     }
 
+    case 'PIN_TASK':
+      return { ...state, focusId: action.taskId };
+
+    case 'MOVE_TASK': {
+      const today = CAMPAIGN.demoDate;
+      const tomorrow = addDaysKey(today, 1);
+      const tasks = state.tasksByDate[today] ?? [];
+      const task = tasks.find(item => item.id === action.taskId);
+      if (!task || task.completed || state.dayModes[tomorrow] === 'break') return state;
+      return { ...state, tasksByDate: {
+        ...state.tasksByDate,
+        [today]: tasks.filter(item => item.id !== task.id),
+        [tomorrow]: [...(state.tasksByDate[tomorrow] ?? []), task],
+      }};
+    }
+
+    case 'PERMISSION':
+      return { ...state, permissions: { ...state.permissions, [action.key]: !state.permissions[action.key] } };
+
+    case 'IMPORT_CALENDARS': {
+      if (!state.permissions.calendar || state.dayModes[CAMPAIGN.demoDate] === 'break') return state;
+      const tasks = state.tasksByDate[CAMPAIGN.demoDate] ?? [];
+      const titles: Record<string, string> = { personal: 'Dentist appointment', work: 'Team standup', study: 'Study group' };
+      const added = action.ids.filter(id => !tasks.some(task => task.id === 'calendar-' + id)).map(id => ({
+        id: 'calendar-' + id, title: titles[id], priority: 'normal' as const, completed: false, isCalendarEvent: true,
+      }));
+      return { ...state, calendars: action.ids, tasksByDate: { ...state.tasksByDate, [CAMPAIGN.demoDate]: [...tasks, ...added] } };
+    }
+
+    case 'SET_BLOCKS':
+      if (!state.permissions.block) return state;
+      return {
+        ...state,
+        blocks: action.blocks,
+        interactions: {
+          ...state.interactions,
+          savedBlock: state.interactions.savedBlock || action.blocks.length > state.blocks.length,
+        },
+      };
+
     case 'SET_WAKE_ALARMS': {
+      if (!state.permissions.notifications || !state.permissions.exact || !state.permissions.screen) return state;
       const wakeAlarms = { ...state.wakeAlarms };
       const tasksByDate = { ...state.tasksByDate };
+      if (action.dates.some(date => wakeAlarms[date + 'T' + action.time])) return state;
       for (const date of action.dates) {
         if (state.dayModes[date] === 'break') continue;
-        const tasks = tasksByDate[date] ?? [];
-        const existing = wakeAlarms[date];
-        const pendingTask = existing && new Date(`${date}T${existing.time}`).getTime() > action.now
-          ? tasks.find((task) => task.id === existing.taskId && !task.completed)
-          : undefined;
+        const key = date + 'T' + action.time;
         const task: DemoTask = {
-          ...pendingTask,
-          id: pendingTask?.id ?? `wake-${date}-${action.now}`,
-          title: `Wake Up · ${action.timeLabel}`,
-          priority: 'high',
-          completed: false,
-          isAlarmTask: true,
+          id: 'wake-' + key, title: `Wake Up · ${action.timeLabel}`, priority: action.priority,
+          completed: false, isAlarmTask: true,
         };
-        tasksByDate[date] = pendingTask
-          ? tasks.map((entry) => entry.id === task.id ? task : entry)
-          : [...tasks, task];
-        wakeAlarms[date] = { time: action.time, taskId: task.id };
+        tasksByDate[date] = [...(tasksByDate[date] ?? []), task];
+        wakeAlarms[key] = { time: action.time, taskId: task.id, priority: action.priority };
       }
       return { ...state, wakeAlarms, tasksByDate };
     }
 
     case 'CANCEL_WAKE_ALARM': {
-      const alarm = state.wakeAlarms[action.date];
+      const alarm = state.wakeAlarms[action.key];
       if (!alarm) return state;
+      const date = action.key.slice(0, 10);
       const wakeAlarms = { ...state.wakeAlarms };
-      delete wakeAlarms[action.date];
+      delete wakeAlarms[action.key];
       return {
-        ...state,
-        wakeAlarms,
+        ...state, wakeAlarms,
         tasksByDate: {
           ...state.tasksByDate,
-          [action.date]: (state.tasksByDate[action.date] ?? []).filter(
-            (task) => task.id !== alarm.taskId || task.completed
-          ),
+          [date]: (state.tasksByDate[date] ?? []).filter(task => task.id !== alarm.taskId || task.completed),
         },
       };
     }

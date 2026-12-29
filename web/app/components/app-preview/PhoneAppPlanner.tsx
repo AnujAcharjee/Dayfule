@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { CalendarRange, CheckCircle2, X } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { getPlannerSchedule, PlannerPreset, TaskPriority, useDemo } from '../../state/demoStore';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -12,11 +12,15 @@ const PRESET_LABELS: { id: PlannerPreset; label: string; summary: string }[] = [
   { id: '30d', label: '30 Days', summary: 'Jan 9 – Feb 7 · 30 days' },
 ];
 
-export function PhoneAppPlanner({ onClose }: { onClose?: () => void }) {
+export function PhoneAppPlanner() {
   const { state, dispatch, selectedResolution } = useDemo();
   const [priority, setPriority] = useState<TaskPriority>('normal');
   const [planTitle, setPlanTitle] = useState('');
   const [savedFeedback, setSavedFeedback] = useState(false);
+  const [manage, setManage] = useState(false);
+  const plans = Object.entries(state.tasksByDate).flatMap(([date, tasks]) =>
+    tasks.filter(task => task.id.startsWith('plan-')).map(task => ({ date, task }))
+  );
   const isDark = state.demoTheme === 'dark';
 
   const cardBg = isDark ? 'bg-[#121216] border-[#26262E]' : 'bg-[#F8F9FA] border-[#DBE2EA]';
@@ -42,38 +46,30 @@ export function PhoneAppPlanner({ onClose }: { onClose?: () => void }) {
       preset: state.plannerPreset,
     });
     setSavedFeedback(true);
-    window.setTimeout(() => {
-      setSavedFeedback(false);
-      onClose?.();
-    }, 350);
+    setManage(true);
   };
 
   return (
     <div className="flex-1 min-h-0 flex flex-col px-3 pb-2 gap-1.5">
-      <div className="w-8 h-1 rounded-full bg-zinc-600/60 mx-auto mt-0.5 shrink-0" />
-
-      <div className="flex items-center justify-between">
-        <div>
-          <h4 className="text-[14px] font-bold">Task Planner</h4>
-          <p className={`text-[10px] ${muted}`}>Repeat a habit across future dates</p>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <CalendarRange size={14} className="text-[#10B981]" />
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close Task Planner"
-              className={`w-6 h-6 rounded-full flex items-center justify-center ${
-                isDark ? 'bg-zinc-800 text-zinc-300' : 'bg-zinc-200 text-zinc-700'
-              }`}
-            >
-              <X size={12} />
-            </button>
-          )}
-        </div>
+      <div className="grid grid-cols-2 gap-1 rounded-xl border border-current/10 p-1 text-xs">
+        {['Create', 'Manage'].map((label, index) => (
+          <button key={label} type="button" aria-pressed={manage === !!index}
+            className={`rounded-lg py-2 ${manage === !!index ? 'bg-current/10 font-bold' : muted}`}
+            onClick={() => setManage(!!index)}>{label}</button>
+        ))}
       </div>
-
+      {manage ? <div className="space-y-3 overflow-y-auto text-xs">
+        {plans.length ? <>
+          <p className="font-semibold">{plans[0].task.title}</p>
+          <p>{plans.filter(({ task }) => task.completed).length} of {plans.length} tasks done</p>
+          <button type="button" className="rounded-lg border border-current/15 p-2" onClick={() => {
+            if (window.confirm('Remove upcoming unfinished tasks?')) {
+              plans.filter(({ task }) => !task.completed).forEach(({ date, task }) =>
+                dispatch({ type: 'DELETE_TASK', dateStr: date, taskId: task.id }));
+            }
+          }}>Remove upcoming tasks</button>
+        </> : <p>No active plans.</p>}
+      </div> : <>
       {/* Editable Goal Title */}
       <input
         type="text"
@@ -91,7 +87,7 @@ export function PhoneAppPlanner({ onClose }: { onClose?: () => void }) {
         {(
           [
             { id: 'low', label: 'Low 0.5×', color: '#00C7BE' },
-            { id: 'normal', label: 'Mid 1×', color: '#FF9500' },
+            { id: 'normal', label: 'Medium 1×', color: '#82828A' },
             { id: 'high', label: 'High 1.5×', color: '#AF52DE' },
           ] as const
         ).map((item) => {
@@ -223,12 +219,13 @@ export function PhoneAppPlanner({ onClose }: { onClose?: () => void }) {
           <button
             type="button"
             onClick={handleSavePlan}
-            className="px-2.5 py-1 rounded-lg bg-[#272730] hover:bg-[#32323D] text-white text-[9.5px] font-bold"
+            className="px-2.5 py-1 rounded-lg border border-current/15 bg-current/5 text-[9.5px] font-bold"
           >
             {savedFeedback ? 'Saved ✓' : 'Save Plan'}
           </button>
         </div>
       </div>
+      </>}
     </div>
   );
 }

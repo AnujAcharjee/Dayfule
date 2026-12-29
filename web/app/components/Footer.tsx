@@ -7,12 +7,7 @@ export function Footer() {
   return (
     <footer className="py-10 bg-[var(--page-bg)] border-t border-[var(--rule)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 text-xs font-mono-date text-[var(--muted)]">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
-          <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
-            <div className="text-[var(--text)] font-bold text-sm">DAYFULE</div>
-            <p className="leading-relaxed">Offline Productivity Tracker.</p>
-            <p className="leading-relaxed">Built by Anuj Acharjee.</p>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8">
 
           <div className="space-y-2">
             <div className="text-[var(--text)] font-bold uppercase tracking-wider">Explore</div>
@@ -74,10 +69,12 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="border-t border-[var(--rule)] pt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>© 2026 Dayfule · Anuj Acharjee. All rights reserved.</div>
-          <Link href="/copyright" className="hover:text-[var(--text)] transition-colors">
-            View copyright terms →
+        <div className="border-t border-[var(--rule)] pt-5">
+          <Link
+            href="/copyright"
+            className="inline-block underline underline-offset-4 decoration-[var(--rule)] hover:text-[var(--text)] hover:decoration-[var(--accent)] transition-colors"
+          >
+            © 2026 Dayfule · Anuj Acharjee. All rights reserved.
           </Link>
         </div>
       </div>

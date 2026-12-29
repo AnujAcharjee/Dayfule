@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { CAMPAIGN } from '../campaign';
-import { calcDayStats, useDemo } from '../state/demoStore';
+import { useDemo } from '../state/demoStore';
 import { DayfulePhoneApp, PhoneAppScreen } from './app-preview/DayfulePhoneApp';
 
 interface ChapterDef {
@@ -21,16 +21,16 @@ const CHAPTERS: ChapterDef[] = [
     num: '01 · Year view',
     title: '365 days. One view.',
     summary:
-      'Every month sits on one scrollable calendar. Tap any date, toggle compact rings, or switch years including leap days.',
+      'Every month sits on one scrollable calendar. Tap any date, or switch years including leap days.',
     screen: 'calendar',
   },
   {
     id: 'chapter-today',
-    num: '02 · Daily weights',
+    num: '02 · Today',
     title: 'Start with today.',
     summary:
-      'Give important tasks more weight in your daily progress. Low counts 0.5×, Mid counts 1×, High counts 1.5×, and 100% turns the ring rainbow.',
-    screen: 'day',
+      'See how many tasks you’ve finished, pin what matters most, and check your upcoming alarms and app blocks in one place.',
+    screen: 'today',
   },
   {
     id: 'chapter-planner',
@@ -53,12 +53,20 @@ const CHAPTERS: ChapterDef[] = [
     num: '05 · Wake up alarm',
     title: 'Awake yet?',
     summary:
-      'Set a morning alarm to add a Wake Up task for that day. You can set one alarm per day.',
+      'Set a morning alarm to add a Wake Up task for that day. Set multiple alarms and choose a priority for each.',
     screen: 'alarm',
   },
   {
+    id: 'chapter-app-block',
+    num: '06 · App Block',
+    title: 'Plan time away from distracting apps.',
+    summary:
+      'Select apps and schedule a block for today or a later date. Set it once or repeat it daily for seven days. Android blocks run offline and can be revoked at any time.',
+    screen: 'app-block',
+  },
+  {
     id: 'chapter-widget',
-    num: '06 · Home screen',
+    num: '07 · Home screen',
     title: 'Before you even open the app.',
     summary:
       'Keep today’s tasks on your Android home screen. Hide task titles when others can see your screen, with optional local 8 AM and 11 PM reminders.',
@@ -66,7 +74,7 @@ const CHAPTERS: ChapterDef[] = [
   },
   {
     id: 'chapter-calendar-import',
-    num: '07 · Calendar import',
+    num: '08 · Calendar import',
     title: 'Bring your calendar into Today.',
     summary:
       'Choose which calendars to import on Android. Dayfule adds today’s events already synced to your phone as tasks, using read-only access with no Google sign-in.',
@@ -84,8 +92,7 @@ export function FeatureWalkthrough() {
   const [confirmChapterBreak, setConfirmChapterBreak] = useState(false);
 
   const jan8Tasks = state.tasksByDate[CAMPAIGN.demoDate] ?? [];
-  const jan8Mode = state.dayModes[CAMPAIGN.demoDate] ?? 'normal';
-  const jan8Stats = calcDayStats(jan8Tasks, jan8Mode);
+  const completedToday = jan8Tasks.filter(task => task.completed).length;
 
   useEffect(() => {
     const root = rootRef.current;
@@ -94,6 +101,20 @@ export function FeatureWalkthrough() {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     gsap.registerPlugin(ScrollTrigger);
 
+    const trackChapter = (chapterEl: HTMLElement, idx: number) => {
+      const activate = (chapter: number) => {
+        setActiveChapter(chapter);
+        setOverrideScreen(null);
+      };
+
+      ScrollTrigger.create({
+        trigger: chapterEl.querySelector('h3') ?? chapterEl,
+        start: 'top 88%',
+        onEnter: () => activate(idx),
+        onLeaveBack: () => activate(Math.max(0, idx - 1)),
+      });
+    };
+
     const mm = gsap.matchMedia();
     mm.add('(min-width: 1024px) and (min-height: 620px)', () => {
       const ctx = gsap.context(() => {
@@ -101,19 +122,7 @@ export function FeatureWalkthrough() {
         chapterEls.forEach((chapterEl, idx) => {
           const card = chapterEl.querySelector<HTMLElement>('[data-chapter-card]');
 
-          ScrollTrigger.create({
-            trigger: chapterEl,
-            start: 'top center',
-            end: 'bottom center',
-            onEnter: () => {
-              setActiveChapter(idx);
-              setOverrideScreen(null);
-            },
-            onEnterBack: () => {
-              setActiveChapter(idx);
-              setOverrideScreen(null);
-            },
-          });
+          trackChapter(chapterEl, idx);
 
           if (card && !reduced) {
             gsap.fromTo(
@@ -146,21 +155,7 @@ export function FeatureWalkthrough() {
     mm.add('(max-width: 1023px), (max-height: 619px)', () => {
       const ctx = gsap.context(() => {
         const mobileEls = gsap.utils.toArray<HTMLElement>('[data-mobile-chapter]');
-        mobileEls.forEach((chapterEl, idx) => {
-          ScrollTrigger.create({
-            trigger: chapterEl,
-            start: 'top 68%',
-            end: 'bottom 58%',
-            onEnter: () => {
-              setActiveChapter(idx);
-              setOverrideScreen(null);
-            },
-            onEnterBack: () => {
-              setActiveChapter(idx);
-              setOverrideScreen(null);
-            },
-          });
-        });
+        mobileEls.forEach(trackChapter);
       }, rootRef);
 
       return () => ctx.revert();
@@ -209,18 +204,6 @@ export function FeatureWalkthrough() {
               {yr === 2028 ? ' (Leap)' : ''}
             </button>
           ))}
-          <button
-            type="button"
-            onClick={() => dispatch({ type: 'TOGGLE_COMPACT' })}
-            aria-pressed={state.compactView}
-            className={`touch-target px-3 rounded-lg text-xs font-mono-date border transition-colors shadow-sm ${
-              state.compactView
-                ? 'border-[var(--text)] bg-[var(--surface)] font-bold'
-                : 'border-[var(--rule)] hover:border-[var(--text)]'
-            }`}
-          >
-            {state.compactView ? 'Compact: On' : 'Compact: Off'}
-          </button>
         </div>
       );
     }
@@ -248,12 +231,12 @@ export function FeatureWalkthrough() {
               </button>
             )}
             <span className="text-sm text-[var(--muted)]">
-              Weighted progress: <strong className="text-[var(--text)]">{jan8Stats.pct}%</strong>
+              <strong className="text-[var(--text)]">{completedToday} of {jan8Tasks.length}</strong> tasks done
             </span>
           </div>
-          {jan8Stats.totalCount > 0 && jan8Stats.progress >= 0.999 && (
+          {jan8Tasks.length > 0 && completedToday === jan8Tasks.length && (
             <p className="text-xs text-emerald-400 font-bold">
-              100% reached. Rainbow completion ring unlocked.
+              All tasks done. Enjoy the rest of your day.
             </p>
           )}
         </div>
@@ -386,7 +369,11 @@ export function FeatureWalkthrough() {
     }
 
     if (CHAPTERS[idx].screen === 'calendar-import') {
-      return <p className="text-xs text-[var(--muted)]">On Android, open Menu → Calendar Import.</p>;
+      return <p className="text-xs text-[var(--muted)]">On Android, open Settings → Calendar Import.</p>;
+    }
+
+    if (CHAPTERS[idx].screen === 'app-block') {
+      return <p className="text-xs text-[var(--muted)]">On Android, tap App Block beside Alarm and enable it in Accessibility settings.</p>;
     }
 
     return (
