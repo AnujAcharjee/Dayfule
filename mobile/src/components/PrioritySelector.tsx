@@ -5,25 +5,22 @@ import { useTheme } from '@/context/ThemeContext';
 
 const PRIORITY_META: Record<
   TaskPriority,
-  { label: string; weight: string; color: string; hint: string }
+  { label: string; weight: string; hint: string }
 > = {
   low: {
     label: 'Low',
     weight: '0.5×',
-    color: '#00C7BE',
-    hint: 'Low counts as 0.5× toward Task Success',
+    hint: 'Low counts as 0.5× toward weighted progress',
   },
   normal: {
-    label: 'Mid',
+    label: 'Medium',
     weight: '1×',
-    color: '#FF9500',
-    hint: 'Mid counts as 1× toward Task Success',
+    hint: 'Medium counts as 1× toward weighted progress',
   },
   high: {
     label: 'High',
     weight: '1.5×',
-    color: '#AF52DE',
-    hint: 'High counts as 1.5× toward Task Success',
+    hint: 'High counts as 1.5× toward weighted progress',
   },
 };
 
@@ -75,7 +72,9 @@ export const PrioritySelector: React.FC<PrioritySelectorProps> = ({
     showHint(p);
   };
 
+  const priorityColors = { high: colors.violet, normal: colors.textSecondary, low: colors.teal };
   const activeMeta = hintPriority ? PRIORITY_META[hintPriority] : null;
+  const hintColor = hintPriority ? priorityColors[hintPriority] : colors.textSecondary;
 
   return (
     <View>
@@ -83,6 +82,7 @@ export const PrioritySelector: React.FC<PrioritySelectorProps> = ({
         <View style={styles.priorityRow}>
           {(['low', 'normal', 'high'] as TaskPriority[]).map((p) => {
             const meta = PRIORITY_META[p];
+            const tint = priorityColors[p];
             const isSelected = value === p;
 
             return (
@@ -93,12 +93,12 @@ export const PrioritySelector: React.FC<PrioritySelectorProps> = ({
                 style={[
                   styles.option,
                   {
-                    backgroundColor: isSelected ? `${meta.color}1A` : 'transparent',
-                    borderColor: isSelected ? `${meta.color}85` : colors.cardBorder,
+                    backgroundColor: isSelected ? `${tint}1A` : 'transparent',
+                    borderColor: isSelected ? `${tint}85` : colors.cardBorder,
                   },
                 ]}
               >
-                <View style={[styles.dot, { backgroundColor: meta.color }]} />
+                <View style={[styles.dot, { backgroundColor: tint }]} />
                 <Text
                   style={[
                     styles.label,
@@ -113,7 +113,7 @@ export const PrioritySelector: React.FC<PrioritySelectorProps> = ({
                 <Text
                   style={[
                     styles.weightTag,
-                    { color: isSelected ? meta.color : colors.textMuted },
+                    { color: isSelected ? tint : colors.textMuted },
                   ]}
                 >
                   {meta.weight}
@@ -134,11 +134,11 @@ export const PrioritySelector: React.FC<PrioritySelectorProps> = ({
             {
               opacity: fadeAnim,
               backgroundColor: colors.card,
-              borderColor: `${activeMeta.color}45`,
+              borderColor: `${hintColor}45`,
             },
           ]}
         >
-          <View style={[styles.hintDot, { backgroundColor: activeMeta.color }]} />
+          <View style={[styles.hintDot, { backgroundColor: hintColor }]} />
           <Text style={[styles.hintText, { color: colors.textSecondary }]}>
             {activeMeta.hint}
           </Text>

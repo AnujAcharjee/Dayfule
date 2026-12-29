@@ -144,6 +144,33 @@ export async function initializeDatabase(db: SQLiteDatabase): Promise<void> {
     });
   }
 
+  if ((schemaVersion?.user_version ?? 0) < 6) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        ALTER TABLE wake_alarms RENAME TO wake_alarms_v5;
+        CREATE TABLE wake_alarms (
+          id TEXT PRIMARY KEY NOT NULL,
+          date_str TEXT NOT NULL,
+          time_hm TEXT NOT NULL,
+          task_id TEXT,
+          status TEXT NOT NULL DEFAULT 'scheduled',
+          challenge_num_a INTEGER,
+          challenge_num_b INTEGER,
+          challenge_expires_at TEXT,
+          stopped_at TEXT,
+          resolved_at TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          UNIQUE (date_str, time_hm)
+        );
+        INSERT INTO wake_alarms SELECT * FROM wake_alarms_v5;
+        DROP TABLE wake_alarms_v5;
+        CREATE INDEX idx_wake_alarms_status ON wake_alarms(status);
+        PRAGMA user_version = 6;
+      `);
+    });
+  }
+
   for (const table of ['tasks', 'break_days', 'exam_days']) {
     for (const operation of ['INSERT', 'UPDATE', 'DELETE']) {
       const guardedRows = operation === 'UPDATE' ? ['OLD', 'NEW'] : [operation === 'INSERT' ? 'NEW' : 'OLD'];

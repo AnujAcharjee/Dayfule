@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { Task } from '@/types';
+import { Task, ThemeMode } from '@/types';
 
 // Check if running in a standalone / development build on Android (not in Expo Go sandbox)
 export const isWidgetSupported =
@@ -34,7 +34,8 @@ export function registerWidgets(): void {
 export async function syncTodayWidget(
   tasks: Task[],
   isBreak: boolean = false,
-  isExam: boolean = false
+  isExam: boolean = false,
+  mode: ThemeMode = 'dark'
 ): Promise<void> {
   if (!isWidgetSupported) {
     return;
@@ -56,6 +57,7 @@ export async function syncTodayWidget(
       widgetName: 'TodayWidget',
       renderWidget: () => (
         <TodayWidget
+          mode={mode}
           tasks={widgetTasks}
           isBreak={isBreak}
           isExam={isExam}
@@ -68,7 +70,7 @@ export async function syncTodayWidget(
 }
 
 /**
- * Requests the Android system to pin the Dayfule Today widget to the user's home screen.
+ * Requests the Android system to pin the Today widget to the user's home screen.
  * Returns true if request was handed off to Android system, false otherwise.
  */
 export async function pinTodayWidget(): Promise<boolean> {

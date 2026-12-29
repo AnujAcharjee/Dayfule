@@ -47,7 +47,7 @@ export async function canScheduleExactAlarms(): Promise<boolean> {
   try {
     return await nativeModule.canScheduleExactAlarms();
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -65,11 +65,14 @@ export async function areAlarmNotificationsEnabled(): Promise<boolean> {
     try {
       return await nativeModule.areNotificationsEnabled();
     } catch {
-      return true;
+      return false;
     }
   }
   const perm = await Notifications.getPermissionsAsync();
-  return perm.granted;
+  if (!perm.granted) return false;
+  if (Platform.OS !== 'android') return true;
+  const channel = await Notifications.getNotificationChannelAsync(WAKE_FALLBACK_CHANNEL_ID);
+  return channel?.importance !== AndroidImportance.NONE;
 }
 
 export async function canUseFullScreenAlarms(): Promise<boolean> {
@@ -77,7 +80,7 @@ export async function canUseFullScreenAlarms(): Promise<boolean> {
   try {
     return await nativeModule.canUseFullScreenIntent();
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -115,6 +118,13 @@ export async function prepareWakeAlarmPermissions(): Promise<boolean> {
   return requested.granted;
 }
 
+export async function alarmAccessGranted() {
+  const access = await Promise.all([
+    areAlarmNotificationsEnabled(), canScheduleExactAlarms(), canUseFullScreenAlarms(),
+  ]);
+  return access.every(Boolean);
+}
+
 export async function scheduleSingleSystemAlarm(alarm: WakeAlarm): Promise<boolean> {
   if (alarm.status !== 'scheduled') return false;
   const triggerMs = computeAlarmTriggerMillis(alarm.date_str, alarm.time_hm);
@@ -124,7 +134,7 @@ export async function scheduleSingleSystemAlarm(alarm: WakeAlarm): Promise<boole
 
   if (isNativeWakeAlarmAvailable() && nativeModule) {
     try {
-      await prepareWakeAlarmPermissions();
+      if (!await alarmAccessGranted()) return false;
       return await nativeModule.scheduleAlarm(alarm.id, triggerMs, label);
     } catch {
       return false;
@@ -132,7 +142,7 @@ export async function scheduleSingleSystemAlarm(alarm: WakeAlarm): Promise<boole
   }
 
   try {
-    await prepareWakeAlarmPermissions();
+    if (!await alarmAccessGranted()) return false;
     await Notifications.scheduleNotificationAsync({
       identifier: alarm.id,
       content: {
@@ -170,9 +180,10 @@ export async function cancelSystemAlarm(alarmId: string): Promise<void> {
 }
 
 export async function reconcileSystemAlarms(alarms: WakeAlarm[]): Promise<void> {
+  const allowed = await alarmAccessGranted().catch(() => false);
   const activeIds = new Set(
     alarms
-      .filter((a) => a.status === 'scheduled' && computeAlarmTriggerMillis(a.date_str, a.time_hm) > Date.now())
+      .filter((a) => allowed && a.status === 'scheduled' && computeAlarmTriggerMillis(a.date_str, a.time_hm) > Date.now())
       .map((a) => a.id)
   );
 
@@ -189,6 +200,7 @@ export async function reconcileSystemAlarms(alarms: WakeAlarm[]): Promise<void> 
   }
 
   for (const alarm of alarms) {
+    if (!allowed) await cancelSystemAlarm(alarm.id);
     if (activeIds.has(alarm.id)) {
       await scheduleSingleSystemAlarm(alarm);
     }

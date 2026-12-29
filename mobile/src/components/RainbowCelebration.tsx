@@ -46,7 +46,7 @@ export const RainbowCelebration: React.FC<RainbowCelebrationProps> = ({
   streak,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, button } = useTheme();
   const [scaleAnim] = useState(() => new Animated.Value(0.7));
   const [opacityAnim] = useState(() => new Animated.Value(0));
 
@@ -215,7 +215,7 @@ export const RainbowCelebration: React.FC<RainbowCelebrationProps> = ({
                 </View>
 
                 {typeof streak === 'number' && streak > 0 && (
-                  <View style={[styles.pctBadge, { backgroundColor: '#FF5E3A' }]}>
+                  <View style={[styles.pctBadge, { backgroundColor: '#53535C' }]}>
                     <MaterialCommunityIcons name="fire" size={16} color="#FFFFFF" />
                     <Text style={styles.pctText}>{streak}D STREAK</Text>
                   </View>
@@ -224,11 +224,11 @@ export const RainbowCelebration: React.FC<RainbowCelebrationProps> = ({
 
               {/* Close Button */}
               <TouchableOpacity
-                style={styles.actionButton}
+                style={[styles.actionButton, button]}
                 activeOpacity={0.85}
                 onPress={onClose}
               >
-                <Text style={styles.actionButtonText}>Awesome!</Text>
+                <Text style={[styles.actionButtonText, { color: colors.text }]}>Done</Text>
               </TouchableOpacity>
             </View>
           </LinearGradient>
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
   cardWrapper: {
     width: '100%',
     maxWidth: 360,
-    shadowColor: '#0A84FF',
+    shadowColor: '#000000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.35,
     shadowRadius: 25,
@@ -328,7 +328,6 @@ const styles = StyleSheet.create({
   actionButton: {
     width: '100%',
     borderRadius: 14,
-    backgroundColor: '#0A84FF',
     paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',

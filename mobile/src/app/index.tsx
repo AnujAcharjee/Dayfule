@@ -1,3 +1,4 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
@@ -7,35 +8,35 @@ import {
   Text,
   AppState,
   Alert,
-  LayoutAnimation,
   Platform,
-  UIManager,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSQLiteContext } from 'expo-sqlite';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '@/context/ThemeContext';
 import { TasksRepository } from '@/database/tasksRepository';
-import { DayProgress, YearStats, TaskPriority, WakeAlarm } from '@/types';
+import { DayProgress, YearStats, Task, TaskPriority, WakeAlarm } from '@/types';
+import { TodayPanel } from '@/components/TodayPanel';
 import { YearHeader } from '@/components/YearHeader';
 import { YearGrid } from '@/components/YearGrid';
 import { DayDetailModal } from '@/components/DayDetailModal';
-import { StretchTaskModal } from '@/components/StretchTaskModal';
+import { PlanPage } from '@/components/PlanPage';
 import { TaskEditorModal, TaskRepeatOption } from '@/components/TaskEditorModal';
-import { WakeAlarmModal } from '@/components/WakeAlarmModal';
+import { AlarmPage } from '@/components/AlarmPage';
 import { WakeAlarmRinging } from '@/components/WakeAlarmRinging';
-import { AppBlockModal } from '@/components/AppBlockModal';
+import { AppBlockPage } from '@/components/AppBlockPage';
 import { syncTodayWidget } from '@/widgets/widgetManager';
 import { AppWalkthrough } from '@/components/AppWalkthrough';
 import { importTodayCalendar } from '@/utils/deviceCalendar';
 import { DayfuleMenu } from '@/components/DayfuleMenu';
-import { listenForDailyReview, reconcileReminder, reminderSupported } from '@/utils/dailyReminder';
+import { listenForDailyReview, reconcileReminder, reminderSupported, reminderAccessGranted } from '@/utils/dailyReminder';
 import {
   consumePendingNativeStop,
   getActiveNativeRingingAlarm,
   isNativeWakeAlarmAvailable,
   listenForNativeAlarmEvents,
   listenForWakeAlarmNotifications,
+  alarmAccessGranted,
   reconcileSystemAlarms,
   startAlarmSoundAndVibration,
   stopAlarmSoundAndVibration,
@@ -49,18 +50,14 @@ import {
   getTodayKey,
 } from '@/utils/dateUtils';
 
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
 export default function IndexScreen() {
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const db = useSQLiteContext();
   const repo = useMemo(() => new TasksRepository(db), [db]);
 
   const currentActualYear = new Date().getFullYear();
-  const [selectedYear, setSelectedYear] = useState<number>(currentActualYear);
+  const [calendarYear, setSelectedYear] = useState<number>(currentActualYear);
   const [aggregations, setAggregations] = useState<
     Record<string, { total: number; completed: number; weightedTotal?: number; weightedCompleted?: number }>
   >({});
@@ -78,12 +75,12 @@ export default function IndexScreen() {
   // Selected day for modal
   const [selectedDay, setSelectedDay] = useState<DayProgress | null>(null);
   const [isDayModalVisible, setIsDayModalVisible] = useState<boolean>(false);
-  const [isStretchModalVisible, setIsStretchModalVisible] = useState<boolean>(false);
-  const [plannerInitialTab, setPlannerInitialTab] = useState<'create' | 'manage'>('create');
+  const [editingToday, setEditingToday] = useState<Task>();
   const [quickAddTodayVisible, setQuickAddTodayVisible] = useState<boolean>(false);
-  const [isWakeAlarmModalVisible, setIsWakeAlarmModalVisible] = useState<boolean>(false);
-  const [isAppBlockModalVisible, setIsAppBlockModalVisible] = useState(false);
-  const [dockCollapsed, setDockCollapsed] = useState<boolean>(false);
+  const router = useRouter();
+  const { page } = useLocalSearchParams<{ page?: string }>();
+  const calendarOpen = page === 'calendar';
+  const selectedYear = calendarOpen ? calendarYear : Number(todayKey.slice(0, 4));
   const [ringingAlarm, setRingingAlarm] = useState<WakeAlarm | null>(null);
 
   // Sync Today's tasks to the home screen widget
@@ -100,11 +97,11 @@ export default function IndexScreen() {
         ...task,
         title: privateWidget ? 'Task' : task.is_calendar_import ? 'Calendar event' : task.title,
       }));
-      await syncTodayWidget(widgetTasks, isBreak, isExam);
+      await syncTodayWidget(widgetTasks, isBreak, isExam, mode);
     } catch (err) {
       console.warn('Widget update error', err);
     }
-  }, [repo]);
+  }, [repo, mode]);
 
   // Load data for the selected year
   const loadYearData = useCallback(async () => {
@@ -123,7 +120,7 @@ export default function IndexScreen() {
       setExamDays(exams);
       setArchived(archives.some(({ year }) => year === selectedYear));
       setArchiveYears(archives.map(({ year }) => year));
-      setReminderEnabled(eveningSetting === 'on' || morningSetting === 'on');
+      setReminderEnabled((eveningSetting === 'on' || morningSetting === 'on') && await reminderAccessGranted().catch(() => false));
       await refreshTodayWidget();
     } catch (err) {
       console.error('Failed to load year data', err);
@@ -161,7 +158,7 @@ export default function IndexScreen() {
     scheduleMidnight();
     const foreground = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        void refresh(false);
+        void refresh(true);
         scheduleMidnight();
       }
     });
@@ -172,7 +169,8 @@ export default function IndexScreen() {
     };
   }, [repo, loadYearData]);
 
-  const openAlarmRinging = useCallback((alarm: WakeAlarm) => {
+  const openAlarmRinging = useCallback(async (alarm: WakeAlarm) => {
+    if (!await alarmAccessGranted().catch(() => false)) return;
     void startAlarmSoundAndVibration(alarm.id, `Wake Up · ${alarm.time_hm}`);
     setRingingAlarm(alarm);
   }, []);
@@ -214,7 +212,7 @@ export default function IndexScreen() {
       ? listenForWakeAlarmNotifications(async (alarmId) => {
           const alarm = await repo.getWakeAlarmById(alarmId);
           if (alarm && alarm.status === 'scheduled') {
-            openAlarmRinging(alarm);
+            void openAlarmRinging(alarm);
           }
         })
       : undefined;
@@ -243,25 +241,28 @@ export default function IndexScreen() {
   useEffect(() => {
     if (isNativeWakeAlarmAvailable()) return;
     let cancelled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timers: ReturnType<typeof setTimeout>[] = [];
 
     const scheduleForegroundCheck = async () => {
-      const todayAlarm = await repo.getWakeAlarmByDate(todayKey);
-      if (cancelled || !todayAlarm || todayAlarm.status !== 'scheduled') return;
-      const delay = computeAlarmTriggerMillis(todayAlarm.date_str, todayAlarm.time_hm) - Date.now();
-      if (delay > 0 && delay <= 24 * 60 * 60 * 1000) {
-        timer = setTimeout(() => {
-          if (!cancelled) openAlarmRinging(todayAlarm);
-        }, delay);
-      } else if (delay <= 0 && delay > -10 * 60 * 1000) {
-        openAlarmRinging(todayAlarm);
+      const alarms = await repo.getWakeAlarmsByDate(todayKey);
+      if (cancelled) return;
+      for (const alarm of alarms) {
+        if (alarm.status !== 'scheduled') continue;
+        const delay = computeAlarmTriggerMillis(alarm.date_str, alarm.time_hm) - Date.now();
+        if (delay > 0) {
+          timers.push(setTimeout(() => {
+            if (!cancelled) void openAlarmRinging(alarm);
+          }, delay));
+        } else if (delay > -10 * 60 * 1000) {
+          void openAlarmRinging(alarm);
+        }
       }
     };
 
     void scheduleForegroundCheck();
     return () => {
       cancelled = true;
-      if (timer) clearTimeout(timer);
+      timers.forEach(clearTimeout);
     };
   }, [repo, todayKey, aggregations, openAlarmRinging]);
 
@@ -283,12 +284,12 @@ export default function IndexScreen() {
     if (!pendingDate) return;
     const year = Number(pendingDate.slice(0, 4));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Switch to the year requested by a notification before opening its day.
-    if (year !== selectedYear) { setSelectedYear(year); return; }
+    if (year !== selectedYear) { router.setParams({ page: 'calendar' }); setSelectedYear(year); return; }
     if (loading) return;
     const day = days.find((entry) => entry.date_str === pendingDate);
     if (day) { setSelectedDay(day); setIsDayModalVisible(true); }
     setPendingDate(null);
-  }, [pendingDate, selectedYear, days, loading]);
+  }, [pendingDate, selectedYear, days, loading, router]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Refresh the open day after the calendar loads its SQLite data.
@@ -350,15 +351,9 @@ export default function IndexScreen() {
     }
   };
 
-  // Toggle bottom dock squeeze/expand
-  const handleToggleDock = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setDockCollapsed((prev) => !prev);
-  };
-
-  // Jump to today
   const handleJumpToToday = () => {
-    setPendingDate(getTodayKey());
+    router.setParams({ page: 'today' });
+    setSelectedYear(Number(todayKey.slice(0, 4)));
   };
 
   // Save stretch / multi-day task plan
@@ -382,7 +377,10 @@ export default function IndexScreen() {
   }) => {
     try {
       const today = getTodayKey();
-      if (data.repeat && data.repeat !== 'single') {
+      if (editingToday) {
+        await repo.updateTask(editingToday.id, { ...data, notes: data.notes ?? null });
+        setEditingToday(undefined);
+      } else if (data.repeat && data.repeat !== 'single') {
         const weekdays = data.repeat === 'weekdays' ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6];
         const endDate = addDaysToDateKey(today, 6);
         const targetDates = getDateRangeWithWeekdays(today, endDate, weekdays).filter(
@@ -412,19 +410,37 @@ export default function IndexScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-      {/* Year Header & Stats */}
-      <YearHeader
-        onOpenMenu={() => setMenuOpen(true)}
-        year={selectedYear}
-        stats={stats}
-        onPrevYear={() => setSelectedYear((y) => y - 1)}
-        onNextYear={() => setSelectedYear((y) => y + 1)}
-        archived={archived}
-        reminderEnabled={reminderEnabled}
-        todayDay={todayDay}
-        onPressToday={handleJumpToToday}
-        onQuickAddToday={() => setQuickAddTodayVisible(true)}
-      />
+      {calendarOpen ? (
+        <YearHeader
+          onOpenMenu={() => setMenuOpen(true)}
+          year={selectedYear}
+          stats={stats}
+          onPrevYear={() => setSelectedYear(y => y - 1)}
+          onNextYear={() => setSelectedYear(y => y + 1)}
+          archived={archived}
+          reminderEnabled={reminderEnabled}
+        />
+      ) : page === 'plan' ? (
+        <PlanPage onMenu={() => setMenuOpen(true)} repo={repo} archiveYears={archiveYears} breakDays={breakDays}
+          onSave={handleSaveStretchTask} onPlansChanged={() => void loadYearData()} />
+      ) : page === 'alarm' ? (
+        <AlarmPage onMenu={() => setMenuOpen(true)} repo={repo} breakDays={breakDays} onAlarmsChanged={() => void loadYearData()} />
+      ) : page === 'block' && Platform.OS === 'android' ? (
+        <AppBlockPage onMenu={() => setMenuOpen(true)} />
+      ) : (
+        <TodayPanel
+          key={todayKey}
+          repo={repo}
+          date={todayKey}
+          rest={!!todayDay?.isBreakDay}
+          frozen={archived || !!todayDay?.isBreakDay}
+          revision={aggregations}
+          onChanged={handleDayUpdated}
+          onAdd={() => setQuickAddTodayVisible(true)}
+          onEdit={task => { setEditingToday(task); setQuickAddTodayVisible(true); }}
+          onMenu={() => setMenuOpen(true)}
+        />
+      )}
       {menuOpen && (
         <DayfuleMenu
           repo={repo}
@@ -436,105 +452,44 @@ export default function IndexScreen() {
             setMenuOpen(false);
             setWalkthroughOpen(true);
           }}
-          onOpenNewPlan={() => {
-            setPlannerInitialTab('create');
-            setIsStretchModalVisible(true);
-          }}
         />
       )}
 
       {walkthroughOpen && (
-        <AppWalkthrough onFinish={() => {
+        <AppWalkthrough repo={repo} onChange={() => void loadYearData()} onFinish={() => {
           setWalkthroughOpen(false);
           void repo.setSetting('walkthroughSeen', 'on').catch(() => {});
         }} />
       )}
 
-      {/* Grid or Loader */}
-      {loading ? (
+      {calendarOpen && (loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#0A84FF" />
+          <ActivityIndicator size="large" color={colors.textSecondary} />
         </View>
       ) : (
-        <YearGrid
-          days={days}
-          onDayPress={handleDayPress}
-        />
-      )}
+        <YearGrid days={days} onDayPress={handleDayPress} />
+      ))}
 
-      {/* Collapsible home shortcuts */}
-      <View style={styles.floatingActionsRow}>
-        {!dockCollapsed && (
-          <>
-            <TouchableOpacity
-              style={[styles.floatingStretchBtn, { backgroundColor: '#10B981' }]}
-              activeOpacity={0.85}
-              onPress={() => {
-                setPlannerInitialTab('create');
-                setIsStretchModalVisible(true);
-              }}
-            >
-              <MaterialCommunityIcons name="calendar-range" size={17} color="#FFFFFF" />
-              <Text style={styles.floatingBtnText}>Plan</Text>
+      <View style={[styles.navigation, { paddingBottom: Math.max(insets.bottom, 8), borderColor: colors.surfaceBorder }]}>
+        {([
+          ['Today', 'checkbox-marked-circle-outline', 'today'],
+          ['Calendar', 'calendar-month-outline', 'calendar'],
+          ['Plan', 'calendar-range', 'plan'],
+          ['Alarm', 'alarm', 'alarm'],
+          ['App Block', 'cancel', 'block'],
+        ] as const).map(([label, icon, target]) => {
+          if (target === 'block' && Platform.OS !== 'android') return null;
+          const selected = (page ?? 'today') === target;
+          const onPress = target === 'today' ? handleJumpToToday : () => router.setParams({ page: target });
+          const color = selected ? colors.text : colors.textSecondary;
+          return (
+            <TouchableOpacity key={label} style={styles.shortcut} onPress={onPress}
+              accessibilityRole="button" accessibilityState={{ selected }}>
+              <MaterialCommunityIcons name={icon} size={22} color={color} />
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 12, color, fontWeight: selected ? '700' : '500' }}>{label}</Text>
             </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.floatingTodayBtn, { backgroundColor: '#0A84FF' }]}
-              activeOpacity={0.85}
-              onPress={handleJumpToToday}
-            >
-              <MaterialCommunityIcons name="target" size={17} color="#FFFFFF" />
-              <Text style={styles.floatingBtnText}>Today</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.floatingIconBtn,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: colors.surfaceBorder,
-                },
-              ]}
-              activeOpacity={0.85}
-              onPress={() => setIsWakeAlarmModalVisible(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Wake Up Alarm"
-            >
-              <MaterialCommunityIcons name="alarm" size={20} color={colors.text} />
-            </TouchableOpacity>
-            {Platform.OS === 'android' && (
-              <TouchableOpacity
-                style={[styles.floatingIconBtn, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}
-                activeOpacity={0.85}
-                onPress={() => setIsAppBlockModalVisible(true)}
-                accessibilityRole="button"
-                accessibilityLabel="App Block"
-              >
-                <MaterialCommunityIcons name="cancel" size={20} color={colors.text} />
-              </TouchableOpacity>
-            )}
-          </>
-        )}
-
-        <TouchableOpacity
-          onPress={handleToggleDock}
-          activeOpacity={0.8}
-          accessibilityLabel={dockCollapsed ? 'Show bottom actions' : 'Shrink bottom actions'}
-          style={[
-            styles.sidePullBtn,
-            {
-              backgroundColor: colors.surface,
-              borderColor: '#0A84FF55',
-            },
-          ]}
-        >
-          <MaterialCommunityIcons
-            name={dockCollapsed ? 'chevron-left' : 'chevron-right'}
-            size={15}
-            color="#0A84FF"
-          />
-          <View style={styles.sidePullLine} />
-        </TouchableOpacity>
+          );
+        })}
       </View>
 
       {/* Day Dropdown / Sheet Modal */}
@@ -553,36 +508,12 @@ export default function IndexScreen() {
 
       {/* Quick-Add Today Modal */}
       <TaskEditorModal
+        initialTask={editingToday}
         visible={quickAddTodayVisible}
         dateStr={todayKey}
         onSave={(data) => void handleQuickAddTodaySave(data)}
-        onClose={() => setQuickAddTodayVisible(false)}
+        onClose={() => { setEditingToday(undefined); setQuickAddTodayVisible(false); }}
       />
-
-      {/* Multi-Day Plan / Manager Modal */}
-      <StretchTaskModal
-        repo={repo}
-        archiveYears={archiveYears}
-        breakDays={breakDays}
-        visible={isStretchModalVisible}
-        initialTab={plannerInitialTab}
-        onSave={handleSaveStretchTask}
-        onPlansChanged={() => void loadYearData()}
-        onClose={() => setIsStretchModalVisible(false)}
-      />
-
-      {/* Wake Up Alarm Modal */}
-      <WakeAlarmModal
-        visible={isWakeAlarmModalVisible}
-        repo={repo}
-        breakDays={breakDays}
-        onAlarmsChanged={() => void loadYearData()}
-        onClose={() => setIsWakeAlarmModalVisible(false)}
-      />
-
-      {Platform.OS === 'android' && isAppBlockModalVisible && (
-        <AppBlockModal onClose={() => setIsAppBlockModalVisible(false)} />
-      )}
 
       <WakeAlarmRinging
         alarm={ringingAlarm}
@@ -606,80 +537,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  floatingActionsRow: {
-    position: 'absolute',
-    bottom: 24,
-    right: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sidePullBtn: {
-    height: 38,
-    paddingLeft: 5,
-    paddingRight: 4,
-    borderTopLeftRadius: 12,
-    borderBottomLeftRadius: 12,
-    borderWidth: 1,
-    borderRightWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    shadowColor: '#000000',
-    shadowOffset: { width: -1, height: 2 },
-    shadowOpacity: 0.18,
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  sidePullLine: {
-    width: 2,
-    height: 20,
-    borderRadius: 1,
-    backgroundColor: '#0A84FF',
-  },
-  floatingIconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.22,
-    shadowRadius: 6,
-    elevation: 6,
-  },
-  floatingStretchBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-    borderRadius: 24,
-    shadowColor: '#10B981',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.24,
-    shadowRadius: 6,
-    elevation: 6,
-  },
-  floatingTodayBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-    borderRadius: 24,
-    shadowColor: '#0A84FF',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  floatingBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-    fontSize: 13,
-    letterSpacing: 0.4,
-  },
+  navigation: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },
+  shortcut: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48, gap: 3 },
 });

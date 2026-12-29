@@ -1,3 +1,4 @@
+import { FIRE_RING } from '@/utils/colors';
  import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Modal,
@@ -52,7 +53,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   archiveYears = [],
   currentStreak = 0,
 }) => {
-  const { colors, mode } = useTheme();
+  const { colors, button, mode } = useTheme();
   const db = useSQLiteContext();
   const repo = useMemo(() => new TasksRepository(db), [db]);
 
@@ -108,6 +109,9 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   const completedCount = tasks.filter((t) => t.completed === 1).length;
   const progressRatio = totalCount > 0 ? completedCount / totalCount : 0;
   const progressPct = Math.round(progressRatio * 100);
+  const weight = { high: 1.5, normal: 1, low: 0.5 };
+  const weightedTotal = tasks.reduce((sum, task) => sum + weight[task.priority], 0);
+  const weightedDone = tasks.reduce((sum, task) => sum + task.completed * weight[task.priority], 0);
   const isPerfect = totalCount > 0 && completedCount === totalCount;
 
   // Toggle completion
@@ -363,7 +367,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                         { backgroundColor: mode === 'dark' ? '#181E29' : '#EEF2FF' },
                       ]}
                     >
-                      <MaterialCommunityIcons name="calendar-clock" size={11} color="#38BDF8" />
+                      <MaterialCommunityIcons name="calendar-clock" size={11} color={colors.textSecondary} />
                       <Text style={styles.futureTagText}>UPCOMING</Text>
                     </View>
                   )}
@@ -395,6 +399,9 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
               <View style={styles.loaderWrapper}>
                 <Svg width={loaderSize} height={loaderSize}>
                   <Defs>
+                    <SvgLinearGradient id="fireRing" x1="0%" y1="100%" x2="100%" y2="0%">
+                      {FIRE_RING.map((color, index) => <Stop key={color} offset={index / 2} stopColor={color} />)}
+                    </SvgLinearGradient>
                     <SvgLinearGradient id="modalDayGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                       <Stop offset="0%" stopColor="#FF2D55" />
                       <Stop offset="25%" stopColor="#FFA500" />
@@ -437,7 +444,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                           cx={loaderSize / 2}
                           cy={loaderSize / 2}
                           r={radius}
-                          stroke="url(#modalDayGrad)"
+                          stroke={isPerfect ? "url(#modalDayGrad)" : "url(#fireRing)"}
                           strokeWidth={strokeWidth}
                           strokeDasharray={circumference}
                           strokeDashoffset={strokeDashoffset}
@@ -521,18 +528,18 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                     </Text>
                   </TouchableOpacity>
 
-                  {/* Add Task button in solid blue #0A84FF (blocked on Break Days) */}
+                  {/* Add Task button (blocked on Break Days) */}
                   {!isBreakDay && (
                     <TouchableOpacity
                       activeOpacity={0.8}
-                      style={styles.blueAddButton}
+                      style={[styles.addButton, button]}
                       onPress={() => {
                         setEditingTask(null);
                         setShowEditor(true);
                       }}
                     >
-                      <MaterialCommunityIcons name="plus" size={14} color="#FFFFFF" />
-                      <Text style={styles.blueAddButtonText}>Add Task</Text>
+                      <MaterialCommunityIcons name="plus" size={14} color={colors.text} />
+                      <Text style={[styles.addButtonText, { color: colors.text }]}>Add Task</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -557,10 +564,10 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                 {!day.isToday && (
                   <TouchableOpacity
                     activeOpacity={0.8}
-                    onPress={onOpenToday}
-                    style={styles.openTodayPill}
+                    onPress={() => { onClose(); onOpenToday(); }}
+                    style={[styles.openTodayPill, button]}
                   >
-                    <Text style={styles.openTodayPillText}>Open Today</Text>
+                    <Text style={[styles.openTodayPillText, { color: colors.text }]}>Open Today</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -569,7 +576,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
             {/* Tasks section title + motivating counter */}
             <View style={styles.tasksHeaderRow}>
               <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
-                TASKS ({completedCount}/{totalCount})
+                {completedCount} of {totalCount} tasks done
               </Text>
               {totalCount > 0 && !day.isFrozen && (
                 <Text
@@ -579,18 +586,24 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
                   ]}
                 >
                   {isPerfect
-                    ? 'Day complete!'
+                    ? 'Day complete'
                     : totalCount - completedCount === 1
-                    ? '1 task left!'
+                    ? '1 task left'
                     : `${totalCount - completedCount} to go`}
                 </Text>
               )}
             </View>
 
+            {totalCount > 0 && (
+              <Text style={{ color: colors.textSecondary, fontSize: 12, marginBottom: 8 }}>
+                Weighted progress {Math.round(100 * weightedDone / weightedTotal)}%
+              </Text>
+            )}
+
             {/* Tasks list - maximized height to fit 5+ tasks easily */}
             {loading ? (
               <View style={styles.loadingContainer}>
-                <ActivityIndicator size="small" color="#0A84FF" />
+                <ActivityIndicator size="small" color={colors.textSecondary} />
               </View>
             ) : tasks.length === 0 ? (
               <View style={styles.emptyContainer}>
@@ -650,15 +663,15 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
 
                     {!isBreakDay && (
                       <TouchableOpacity
-                        style={styles.emptyBlueAddBtn}
+                        style={[styles.emptyAddBtn, button]}
                         activeOpacity={0.8}
                         onPress={() => {
                           setEditingTask(null);
                           setShowEditor(true);
                         }}
                       >
-                        <MaterialCommunityIcons name="plus" size={16} color="#FFFFFF" />
-                        <Text style={styles.emptyBlueAddBtnText}>Add Task</Text>
+                        <MaterialCommunityIcons name="plus" size={16} color={colors.text} />
+                        <Text style={[styles.emptyAddBtnText, { color: colors.text }]}>Add Task</Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -724,7 +737,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
       <RainbowCelebration
         visible={showCelebration}
         title="Day Complete!"
-        subtitle={`Fantastic job! You completed all ${totalCount} tasks planned for this day.`}
+        subtitle={`All ${totalCount} tasks done. Enjoy the rest of your day.`}
         dateStr={day.date_str}
         streak={day.isToday ? Math.max(1, currentStreak) : currentStreak}
         onClose={() => setShowCelebration(false)}
@@ -813,7 +826,7 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   futureTagText: {
-    color: '#38BDF8',
+    color: '#71717A',
     fontWeight: '700',
     fontSize: 10,
     letterSpacing: 0.5,
@@ -872,18 +885,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
   },
-  blueAddButton: {
+  addButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: '#0A84FF',
     paddingHorizontal: 8,
     paddingVertical: 6,
     borderRadius: 8,
     flexShrink: 0,
   },
-  blueAddButtonText: {
-    color: '#FFFFFF',
+  addButtonText: {
     fontSize: 11,
     fontWeight: '700',
   },
@@ -902,13 +913,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   openTodayPill: {
-    backgroundColor: '#0A84FF',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
   },
   openTodayPillText: {
-    color: '#FFFFFF',
     fontSize: 11,
     fontWeight: '700',
   },
@@ -970,16 +979,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  emptyBlueAddBtn: {
+  emptyAddBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: 10,
-    backgroundColor: '#0A84FF',
   },
-  emptyBlueAddBtnText: {
+  emptyAddBtnText: {
     fontSize: 12,
     fontWeight: '700',
     color: '#FFFFFF',
@@ -1021,13 +1029,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   undoActionBtn: {
-    backgroundColor: 'rgba(10, 132, 255, 0.16)',
+    backgroundColor: 'rgba(128, 128, 128, 0.12)',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
   },
   undoActionText: {
-    color: '#0A84FF',
+    color: '#71717A',
     fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.4,

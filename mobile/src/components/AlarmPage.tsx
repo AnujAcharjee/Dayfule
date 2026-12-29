@@ -1,18 +1,19 @@
+import { PermissionCard } from './PermissionCard';
+import { MenuButton } from './MenuButton';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  Modal,
+  Alert,
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  Platform,
   AppState,
-  useWindowDimensions,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { WakeAlarm } from '@/types';
+import { PrioritySelector } from './PrioritySelector';
+import { TaskPriority, WakeAlarm } from '@/types';
 import { TasksRepository, formatTimeHmLabel } from '@/database/tasksRepository';
 import { useTheme } from '@/context/ThemeContext';
 import { addDaysToDateKey, computeAlarmTriggerMillis, formatDateKey, formatDateShort, getTodayKey } from '@/utils/dateUtils';
@@ -22,22 +23,17 @@ import {
   canUseFullScreenAlarms,
   cancelSystemAlarm,
   isNativeWakeAlarmAvailable,
-  openAlarmNotificationSettings,
-  openExactAlarmSettings,
-  openFullScreenAlarmSettings,
-  prepareWakeAlarmPermissions,
+  alarmAccessGranted,
   reconcileSystemAlarms,
 } from '@/utils/wakeAlarmManager';
 
-interface WakeAlarmModalProps {
-  visible: boolean;
+interface AlarmPageProps {
+  onMenu: () => void;
   repo: TasksRepository;
   breakDays?: Set<string>;
   onAlarmsChanged: () => void;
-  onClose: () => void;
 }
 
-const ACCENT_BLUE = '#0A84FF';
 
 const TIME_PRESETS: { label: string; hour24: number; minute: number }[] = [
   { label: '5:30 AM', hour24: 5, minute: 30 },
@@ -46,20 +42,23 @@ const TIME_PRESETS: { label: string; hour24: number; minute: number }[] = [
   { label: '7:00 AM', hour24: 7, minute: 0 },
 ];
 
+function priorityLabel(priority: TaskPriority = 'high') {
+  return priority === 'normal' ? 'Medium' : priority === 'low' ? 'Low' : 'High';
+}
+
 function toTimeHm(hour24: number, minute: number): string {
   return `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
 }
 
-export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
-  visible,
+export const AlarmPage: React.FC<AlarmPageProps> = ({
+  onMenu,
   repo,
   breakDays,
   onAlarmsChanged,
-  onClose,
 }) => {
-  const { colors, mode } = useTheme();
-  const { height: windowHeight } = useWindowDimensions();
+  const { colors, button } = useTheme();
 
+  const [priority, setPriority] = useState<TaskPriority>('high');
   const [scope, setScope] = useState<'single' | 'week'>('single');
   const [hour24, setHour24] = useState(6);
   const [minute, setMinute] = useState(30);
@@ -68,9 +67,9 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
-  const [exactAllowed, setExactAllowed] = useState(true);
-  const [notifAllowed, setNotifAllowed] = useState(true);
-  const [fullScreenAllowed, setFullScreenAllowed] = useState(true);
+  const [exactAllowed, setExactAllowed] = useState(false);
+  const [notifAllowed, setNotifAllowed] = useState(false);
+  const [fullScreenAllowed, setFullScreenAllowed] = useState(false);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [message, setMessage] = useState<{ text: string; isError?: boolean } | null>(null);
 
@@ -96,21 +95,10 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
     }
   }, [repo]);
 
-  const [previousVisible, setPreviousVisible] = useState(false);
-  if (visible !== previousVisible) {
-    setPreviousVisible(visible);
-    if (visible) {
-      setMessage(null);
-      setChosenDate(null);
-      setShowInfo(false);
-    }
-  }
-
   useEffect(() => {
-    if (!visible) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Sample the device clock as soon as the alarm sheet opens.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Sample the device clock as soon as the alarm page opens.
     setNowMs(Date.now());
-    void prepareWakeAlarmPermissions().then(() => loadData());
+    void loadData();
     const timer = setInterval(() => setNowMs(Date.now()), 1000);
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
@@ -122,7 +110,7 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
       clearInterval(timer);
       sub.remove();
     };
-  }, [visible, loadData]);
+  }, [loadData]);
 
   const upcomingDayChoices = useMemo(() => {
     const items: { dateStr: string; shortLabel: string; tag: string; isBreak: boolean }[] = [];
@@ -152,6 +140,7 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
     (alarm) => computeAlarmTriggerMillis(alarm.date_str, alarm.time_hm) > nowMs
   );
 
+  const nextAlarm = upcomingAlarms[0];
   const targetDates = useMemo(() => {
     if (scope === 'single') {
       return [selectedDate];
@@ -194,9 +183,22 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
       }
     }
 
+    const conflict = alarms.find(alarm => targetDates.includes(alarm.date_str) && alarm.time_hm === timeHm);
+    if (conflict) {
+      setMessage({
+        text: `An alarm already exists on ${formatDateShort(conflict.date_str)} at ${formatTimeHmLabel(timeHm)}. Choose another time or remove it first. No alarms were added.`,
+        isError: true,
+      });
+      return;
+    }
     setSaving(true);
     try {
-      const result = await repo.scheduleWakeAlarms(targetDates, timeHm);
+      if (!await alarmAccessGranted().catch(() => false)) {
+        await loadData();
+        setMessage({ text: 'Allow the required access above before setting an alarm.', isError: true });
+        return;
+      }
+      const result = await repo.scheduleWakeAlarms(targetDates, timeHm, priority);
       const allAlarms = await repo.getWakeAlarms(todayKey);
       setAlarms(allAlarms);
       await reconcileSystemAlarms(allAlarms);
@@ -218,7 +220,7 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
         setMessage({
           text:
             result.alarms.length === 1
-              ? `Wake Up Alarm set for ${formatDateShort(result.alarms[0].date_str)} · High priority task added.`
+              ? `Wake Up Alarm set for ${formatDateShort(result.alarms[0].date_str)} · ${priorityLabel(priority)} priority.`
               : `${result.alarms.length} daily alarms scheduled at ${formatTimeHmLabel(timeHm)}${skippedMsg}.`,
         });
       }
@@ -234,7 +236,7 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
 
   const handleCancelAlarm = async (alarm: WakeAlarm) => {
     await cancelSystemAlarm(alarm.id);
-    await repo.cancelWakeAlarm(alarm.date_str);
+    await repo.cancelWakeAlarm(alarm.id);
     const allAlarms = await repo.getWakeAlarms(todayKey);
     setAlarms(allAlarms);
     onAlarmsChanged();
@@ -242,30 +244,14 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
 
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
   const period = hour24 >= 12 ? 'PM' : 'AM';
-  const saveButtonBg = mode === 'dark' ? '#272730' : '#18181B';
-  const saveButtonBorder = mode === 'dark' ? '#383846' : '#18181B';
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.surfaceBorder,
-              maxHeight: windowHeight * 0.88,
-            },
-          ]}
-        >
-          <View style={styles.handle} />
-
+    <View style={[styles.page, { backgroundColor: colors.background }]}>
           <View style={styles.header}>
             <View style={styles.titleBlock}>
               <View style={styles.titleRow}>
-                <MaterialCommunityIcons name="alarm" size={20} color={ACCENT_BLUE} />
-                <Text style={[styles.title, { color: colors.text }]}>Wake Up Alarm</Text>
+                <MaterialCommunityIcons name="alarm" size={20} color={colors.text} />
+                <Text style={[styles.title, { color: colors.text }]}>Alarm</Text>
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="How Wake Up Alarm works"
@@ -281,20 +267,19 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
                   />
                 </TouchableOpacity>
               </View>
+              <Text style={{ color: colors.textSecondary, marginTop: 4 }}>
+                {nextAlarm
+                  ? 'Next · ' + (nextAlarm.date_str === todayKey ? 'Today' : formatDateShort(nextAlarm.date_str)) + ' · ' + formatTimeHmLabel(nextAlarm.time_hm)
+                  : 'No upcoming alarms'}
+              </Text>
             </View>
-            <TouchableOpacity
-              onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: colors.surfaceHover }]}
-              accessibilityLabel="Close Wake Up Alarm"
-            >
-              <MaterialCommunityIcons name="close" size={18} color={colors.textSecondary} />
-            </TouchableOpacity>
+            <MenuButton onPress={onMenu} />
           </View>
 
           {showInfo && (
             <View style={[styles.infoRow, { backgroundColor: colors.card, borderColor: colors.surfaceBorder }]}>
               <Text accessibilityLiveRegion="polite" style={[styles.infoText, { color: colors.textSecondary }]}>
-                Set a morning alarm to add a Wake Up task for that day. One alarm per day.
+                Set a morning alarm to add a Wake Up task for that day. Choose a different time for each alarm. Choose another time if an alarm already exists.
               </Text>
             </View>
           )}
@@ -303,63 +288,14 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
-            {Platform.OS === 'android' && isNative && !notifAllowed && (
-              <TouchableOpacity
-                onPress={() => openAlarmNotificationSettings()}
-                style={[
-                  styles.noticeBox,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.cardBorder,
-                  },
-                ]}
-              >
-                <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.textSecondary} />
-                <Text style={[styles.noticeText, { color: colors.text }]}>
-                  Enable notifications so you can tap Turn Off when the alarm rings.
-                </Text>
-                <Text style={[styles.noticeAction, { color: colors.text }]}>Enable</Text>
-              </TouchableOpacity>
-            )}
-
-            {Platform.OS === 'android' && isNative && !fullScreenAllowed && (
-              <TouchableOpacity
-                onPress={() => openFullScreenAlarmSettings()}
-                style={[
-                  styles.noticeBox,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.cardBorder,
-                  },
-                ]}
-              >
-                <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.textSecondary} />
-                <Text style={[styles.noticeText, { color: colors.text }]}>
-                  Allow full-screen alarm popups on your lock screen in Android Settings.
-                </Text>
-                <Text style={[styles.noticeAction, { color: colors.text }]}>Allow</Text>
-              </TouchableOpacity>
-            )}
-
-            {Platform.OS === 'android' && isNative && !exactAllowed && (
-              <TouchableOpacity
-                onPress={() => openExactAlarmSettings()}
-                style={[
-                  styles.noticeBox,
-                  {
-                    backgroundColor: colors.card,
-                    borderColor: colors.cardBorder,
-                  },
-                ]}
-              >
-                <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.textSecondary} />
-                <Text style={[styles.noticeText, { color: colors.text }]}>
-                  Allow exact alarms in Android Settings so Wake Up Alarm rings on time.
-                </Text>
-                <Text style={[styles.noticeAction, { color: colors.text }]}>Allow</Text>
-              </TouchableOpacity>
-            )}
-
+            {loading && !notifAllowed && <ActivityIndicator color={colors.textSecondary} />}
+            {!loading && !notifAllowed && <PermissionCard kind="alarm" onChange={loadData} />}
+            {!loading && isNative && !exactAllowed && <PermissionCard kind="exact" onChange={loadData} />}
+            {!loading && isNative && !fullScreenAllowed && <PermissionCard kind="screen" onChange={loadData} />}
+            {!notifAllowed || !exactAllowed || !fullScreenAllowed ? (
+              <Text style={{ color: colors.textSecondary }}>{loading ? 'Checking alarm access…' : 'Allow the access above to schedule an alarm.'}</Text>
+            ) : (
+              <>
             {/* Time Stepper Card */}
             <View
               style={[
@@ -527,7 +463,7 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
                         styles.dayChip,
                         {
                           backgroundColor: colors.card,
-                          borderColor: selected ? ACCENT_BLUE : colors.cardBorder,
+                          borderColor: selected ? colors.teal : colors.cardBorder,
                           opacity: day.isBreak ? 0.5 : 1,
                         },
                       ]}
@@ -561,10 +497,13 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
                 <MaterialCommunityIcons name="calendar-range" size={16} color={colors.textSecondary} />
                 <Text style={[styles.weekSummaryText, { color: colors.textSecondary }]}>
                   Schedules {formatDateShort(targetDates[0])} to{' '}
-                  {formatDateShort(targetDates[targetDates.length - 1])} (up to 7 days · 1 alarm/day)
+                  {formatDateShort(targetDates[targetDates.length - 1])} (up to 7 days)
                 </Text>
               </View>
             )}
+
+            <Text style={{ color: colors.text, fontWeight: '600' }}>Task priority</Text>
+            <PrioritySelector value={priority} onChange={setPriority} />
 
             {message && (
               <Text
@@ -583,20 +522,21 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
               style={[
                 styles.saveBtn,
                 {
-                  backgroundColor: saveButtonBg,
-                  borderColor: saveButtonBorder,
+                  ...button,
                 },
               ]}
             >
               {saving ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ActivityIndicator size="small" color={colors.text} />
               ) : (
-                <Text style={styles.saveBtnText}>
+                <Text style={[styles.saveBtnText, { color: colors.text }]}>
                   {scope === 'single' ? 'Set Wake Up Alarm' : 'Schedule 1-Week Alarms'}
                 </Text>
               )}
             </TouchableOpacity>
 
+              </>
+            )}
             {/* Scheduled Alarms List */}
             <View style={styles.listHeader}>
               <Text style={[styles.listTitle, { color: colors.textSecondary }]}>
@@ -636,13 +576,20 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
                     </View>
                     <View style={[styles.statusPill, { backgroundColor: colors.surfaceHover }]}>
                       <Text style={[styles.statusText, { color: colors.textSecondary }]}>
-                        High · 1.5×
+                        {priorityLabel(alarm.priority)}
                       </Text>
                     </View>
                     <TouchableOpacity
-                      onPress={() => handleCancelAlarm(alarm)}
+                      onPress={() => Alert.alert(
+                        'Remove alarm?',
+                        `${formatDateShort(alarm.date_str)} at ${formatTimeHmLabel(alarm.time_hm)}. Its unfinished task will also be removed.`,
+                        [
+                          { text: 'Cancel', style: 'cancel' },
+                          { text: 'Remove', style: 'destructive', onPress: () => void handleCancelAlarm(alarm) },
+                        ]
+                      )}
                       hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                      accessibilityLabel={`Delete alarm for ${alarm.date_str}`}
+                      accessibilityLabel={`Delete alarm for ${alarm.date_str} at ${formatTimeHmLabel(alarm.time_hm)}`}
                     >
                       <MaterialCommunityIcons
                         name="trash-can-outline"
@@ -656,35 +603,12 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
             )}
 
           </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.68)',
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    paddingHorizontal: 20,
-    paddingBottom: 28,
-    paddingTop: 10,
-  },
-  handle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#52525B',
-    alignSelf: 'center',
-    marginBottom: 14,
-  },
+  page: { flex: 1, paddingHorizontal: 18, paddingTop: 12 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -701,7 +625,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   title: {
-    fontSize: 19,
+    fontSize: 26,
     fontWeight: '700',
     letterSpacing: -0.3,
     flexShrink: 1,
@@ -723,32 +647,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 15,
   },
-  closeBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   scrollContent: {
     paddingBottom: 12,
     gap: 12,
-  },
-  noticeBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    padding: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  noticeText: {
-    flex: 1,
-    fontSize: 12,
-  },
-  noticeAction: {
-    fontSize: 12,
-    fontWeight: '700',
   },
   card: {
     borderRadius: 16,

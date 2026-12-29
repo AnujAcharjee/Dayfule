@@ -50,7 +50,15 @@ export async function prepareReminder() {
     });
   }
   const permission = await Notifications.getPermissionsAsync();
-  return permission.granted || (await Notifications.requestPermissionsAsync()).granted;
+  const granted = permission.granted || (await Notifications.requestPermissionsAsync()).granted;
+  return granted && await reminderAccessGranted();
+}
+
+export async function reminderAccessGranted() {
+  if (!(await Notifications.getPermissionsAsync()).granted) return false;
+  if (Platform.OS !== 'android') return true;
+  const channel = await Notifications.getNotificationChannelAsync(channelId);
+  return channel?.importance !== AndroidImportance.NONE;
 }
 
 export async function scheduledReminders(slot: ReminderSlot = 'evening') {
@@ -83,9 +91,9 @@ export async function reconcileReminder(
   const cfg = SLOT_CONFIG[slot];
   const [pending, permission] = await Promise.all([
     scheduledReminders(slot),
-    Notifications.getPermissionsAsync(),
+    reminderAccessGranted(),
   ]);
-  if (!enabled || !permission.granted) {
+  if (!enabled || !permission) {
     await Promise.all(
       pending.map(({ identifier }) =>
         Notifications.cancelScheduledNotificationAsync(identifier)
@@ -117,6 +125,7 @@ export async function reconcileReminder(
 }
 
 export async function sendTestReminder(slot: ReminderSlot = 'morning') {
+  if (!await reminderAccessGranted()) throw new Error('Enable notifications first.');
   const cfg = SLOT_CONFIG[slot];
   await Notifications.scheduleNotificationAsync({
     content: {

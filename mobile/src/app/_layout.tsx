@@ -33,19 +33,19 @@ function RootLayoutContent() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
-        <React.Suspense
-          fallback={
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#09090B' }}>
-              <ActivityIndicator size="large" color="#0A84FF" />
-            </View>
-          }
-        >
-          <SQLiteProvider databaseName="dayfule.db" onInit={initializeDatabase}>
+      <React.Suspense
+        fallback={
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#09090B' }}>
+            <ActivityIndicator size="large" color="#808088" />
+          </View>
+        }
+      >
+        <SQLiteProvider databaseName="dayfule.db" onInit={initializeDatabase}>
+          <ThemeProvider>
             <RootLayoutContent />
-          </SQLiteProvider>
-        </React.Suspense>
-      </ThemeProvider>
+          </ThemeProvider>
+        </SQLiteProvider>
+      </React.Suspense>
     </SafeAreaProvider>
   );
 }
