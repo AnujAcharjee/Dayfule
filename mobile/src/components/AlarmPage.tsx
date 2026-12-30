@@ -252,7 +252,6 @@ export const AlarmPage: React.FC<AlarmPageProps> = ({
           <View style={styles.header}>
             <View style={styles.titleBlock}>
               <View style={styles.titleRow}>
-                <MaterialCommunityIcons name="alarm" size={20} color={colors.text} />
                 <Text style={[styles.title, { color: colors.text }]}>Alarm</Text>
                 <TouchableOpacity
                   accessibilityRole="button"

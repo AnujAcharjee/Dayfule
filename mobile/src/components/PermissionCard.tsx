@@ -110,7 +110,7 @@ export function PermissionCard({ kind, onChange }: { kind: PermissionKind; onCha
   return (
     <View style={[styles.card, { borderColor: colors.surfaceBorder, backgroundColor: colors.surface }]}>
       <View style={styles.row}>
-        <MaterialCommunityIcons name={granted ? 'check-circle' : 'shield-outline'} size={20}
+        <MaterialCommunityIcons name={kind === 'alarm' ? 'alarm' : granted ? 'check-circle' : 'shield-outline'} size={20}
           color={granted ? colors.teal : colors.textSecondary} />
         <Text style={[styles.title, { color: colors.text }]}>{permission.title}</Text>
       </View>
