@@ -149,7 +149,7 @@ function InteractiveSandboxContent() {
               </span>
             </div>
 
-            <div id="sandbox-missions" className={`${missionsOpen ? 'block' : 'hidden'} max-h-[344px] space-y-1.5 overflow-y-auto overscroll-contain pr-2 lg:block lg:max-h-[420px] lg:space-y-2.5`}>
+            <div id="sandbox-missions" className={`${missionsOpen ? 'block' : 'hidden'} demo-checklist-scroll max-h-[344px] space-y-1.5 overflow-y-auto overscroll-contain pr-2 lg:block lg:max-h-[420px] lg:space-y-2.5`}>
               {missions.map((mission) => {
                 const done = mission.autoCompleted;
                 return (
