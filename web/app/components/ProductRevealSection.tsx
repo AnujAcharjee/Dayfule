@@ -108,8 +108,8 @@ export function ProductRevealSection() {
         )
         .fromTo(
           introduction,
-          { opacity: 0, y: 10 },
-          { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }
+          { opacity: 0, y: 5 },
+          { opacity: 1, y: 0, duration: 0.12, ease: 'power2.out' }
         );
 
       // Bring the completed goal into view on desktop.
