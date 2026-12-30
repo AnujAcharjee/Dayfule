@@ -224,7 +224,7 @@ export function ProductRevealSection() {
             </div>
           </div>
 
-          <p className="whitespace-nowrap text-[clamp(7px,2.45vw,20px)] font-bold leading-snug text-[var(--muted)] border-l-2 border-[var(--accent)] pl-3.5 sm:pl-4">
+          <p className="whitespace-nowrap text-[clamp(7px,2.45vw,20px)] font-bold leading-snug text-[var(--accent)] border-l-2 border-[var(--accent)] pl-3.5 sm:pl-4">
             Dayfule helps you plan each day and see your progress across the year.
           </p>
         </div>
