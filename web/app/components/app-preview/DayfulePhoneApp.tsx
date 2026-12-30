@@ -3,7 +3,6 @@
 import React, { useState } from 'react';
 import {
   AlarmClock,
-  Ban,
   BadgeCheck,
   CalendarRange,
   ChevronLeft,
@@ -13,20 +12,21 @@ import {
   Settings,
   CircleCheck,
   Sparkles,
+  Target,
 } from 'lucide-react';
 import { CAMPAIGN } from '../../campaign';
 import { calcDayStats, useDemo } from '../../state/demoStore';
 import { DeviceFrame } from '../DeviceFrame';
 import { PhoneAppToday } from './PhoneAppToday';
 import { PhoneAppAlarm } from './PhoneAppAlarm';
-import { PhoneAppBlock } from './PhoneAppBlock';
+import { PhoneAppFocus } from './PhoneAppFocus';
 import { PhoneAppDaySheet } from './PhoneAppDaySheet';
 import { PhoneAppMenu } from './PhoneAppMenu';
 import { PhoneAppPlanner } from './PhoneAppPlanner';
 import { PhoneAppWidget } from './PhoneAppWidget';
 import { ProgressRingSvg } from './ProgressRingSvg';
 
-export type PhoneAppScreen = 'today' | 'calendar' | 'day' | 'planner' | 'alarm' | 'widget' | 'calendar-import' | 'app-block';
+export type PhoneAppScreen = 'today' | 'calendar' | 'day' | 'planner' | 'alarm' | 'focus' | 'widget' | 'calendar-import';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTH_NAMES = [
@@ -124,7 +124,7 @@ export function DayfulePhoneApp({
 
   const pages = [
     ['today', 'Today', CircleCheck], ['calendar', 'Calendar', CalendarDays],
-    ['planner', 'Plan', CalendarRange], ['alarm', 'Alarm', AlarmClock], ['app-block', 'App Block', Ban],
+    ['planner', 'Plan', CalendarRange], ['alarm', 'Alarm', AlarmClock], ['focus', 'Focus', Target],
   ] as const;
   const currentPage = activeScreen === 'day' || activeScreen === 'calendar-import' ? 'calendar' : activeScreen;
   const title = pages.find(([key]) => key === currentPage)?.[1];
@@ -145,11 +145,11 @@ export function DayfulePhoneApp({
 
           {currentPage === 'today' && <PhoneAppToday />}
           {currentPage === 'planner' && <PhoneAppPlanner />}
+          {currentPage === 'focus' && <PhoneAppFocus />}
           {currentPage === 'alarm' && <PhoneAppAlarm onViewDay={dateStr => {
             dispatch({ type: 'SELECT_DATE', dateStr });
             setScreen('day');
           }} />}
-          {currentPage === 'app-block' && <PhoneAppBlock />}
           {currentPage === 'calendar' && <>
           {/* Year Switcher */}
           <div className="flex flex-col items-center gap-1 shrink-0">

@@ -224,9 +224,14 @@ export function ProductRevealSection() {
             </div>
           </div>
 
-          <p className="text-base sm:text-xl leading-snug text-[var(--muted)] max-w-2xl border-l-2 border-[var(--accent)] pl-3.5 sm:pl-4">
-            Dayfule helps you plan each day and see your progress across the year.
-          </p>
+          <div className="space-y-1.5 border-l-2 border-[var(--accent)] pl-3.5 sm:pl-4">
+            <p className="whitespace-nowrap text-[clamp(7px,2.45vw,20px)] font-bold leading-snug text-[var(--accent)]">
+              Dayfule helps you plan each day and see your progress across the year.
+            </p>
+            <p className="font-mono-date text-xs font-medium text-[var(--muted)] sm:text-sm">
+              Offline, private &amp; safe
+            </p>
+          </div>
         </div>
 
         <div ref={revealBlockRef} className="border-t border-[var(--rule)] pt-7 sm:pt-9">
@@ -250,7 +255,7 @@ export function ProductRevealSection() {
                 build your year.
               </p>
               <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
-                <ApkDownloadButton className="touch-target px-5 rounded-lg border border-[var(--text)] text-[var(--text)] font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:bg-[var(--text)] hover:text-[var(--page-bg)] transition-colors shadow-sm">
+                <ApkDownloadButton className="touch-target px-5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity shadow-sm">
                   <ArrowDownToLine size={15} aria-hidden="true" />
                   <span>Download for Android</span>
                 </ApkDownloadButton>

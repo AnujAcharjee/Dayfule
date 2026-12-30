@@ -1,13 +1,12 @@
 import { MenuButton } from './MenuButton';
+import { PageInfo, PageTitle } from './PageTitle';
 import { RAINBOW_STOPS } from '@/utils/colors';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient as SvgGradient, Stop } from 'react-native-svg';
 import { useTheme } from '@/context/ThemeContext';
-import { useSQLiteContext } from 'expo-sqlite';
 import { formatTimeHmLabel, TasksRepository } from '@/database/tasksRepository';
-import { appBlockNative, getAppBlockSchedules, type AppBlockSchedule } from '@/utils/appBlockManager';
 import { Task } from '@/types';
 import { addDaysToDateKey, computeAlarmTriggerMillis, parseDateKey } from '@/utils/dateUtils';
 import { RainbowCelebration } from './RainbowCelebration';
@@ -20,6 +19,7 @@ interface Props {
   frozen: boolean;
   rest: boolean;
   revision: object;
+  calendarPermissionMissing: boolean;
   onChanged: () => Promise<void>;
   onAdd: () => void;
   onEdit: (task: Task) => void;
@@ -45,35 +45,15 @@ function canMove(task: Task) {
   return !task.completed && !task.plan_id && !task.is_calendar_import && !task.is_alarm_task && task.title !== 'Exam';
 }
 
-export function TodayPanel({ repo, date, frozen, rest, revision, onChanged, onAdd, onEdit, onMenu }: Props) {
+export function TodayPanel({ repo, date, frozen, rest, revision, calendarPermissionMissing, onChanged, onAdd, onEdit, onMenu }: Props) {
+  const [showInfo, setShowInfo] = useState(false);
   const { colors, button, mode } = useTheme();
-  const db = useSQLiteContext();
-  const [blocks, setBlocks] = useState<AppBlockSchedule[]>([]);
-  const [blocksOpen, setBlocksOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(timer);
   }, []);
   const [alarmsOpen, setAlarmsOpen] = useState(false);
-  const [appLabels, setAppLabels] = useState(new Map<string, string>());
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    let active = true;
-    const start = parseDateKey(date).getTime();
-    const end = parseDateKey(addDaysToDateKey(date, 1)).getTime();
-    void appBlockNative?.listApps().then(apps => {
-      if (active) setAppLabels(new Map(apps.map(app => [app.packageName, app.label])));
-    }).catch(() => {
-      if (active) setAppLabels(new Map());
-    });
-    void getAppBlockSchedules(db, start).then(rows => {
-      if (active) setBlocks(rows.filter(row => row.starts_at < end && row.ends_at > start));
-    }).catch(() => {
-      if (active) Alert.alert('Could not load app blocks');
-    });
-    return () => { active = false; };
-  }, [db, date, revision]);
   const [list, setList] = useState<TodayList>();
   const [review, setReview] = useState<Task[]>([]);
   const [busy, setBusy] = useState(false);
@@ -107,16 +87,8 @@ export function TodayPanel({ repo, date, frozen, rest, revision, onChanged, onAd
   const tasks = preview ? [...samples].sort((a, b) => a.completed - b.completed) : list?.tasks ?? [];
   const focus = preview ? tasks.find(task => !task.completed) : tasks.find(task => task.id === list?.focusId);
   const alarms = preview ? [{ time_hm: '07:00', status: 'dismissed' }, { time_hm: '09:00', status: 'scheduled' }] : list?.alarms ?? [];
-  const periods = preview ? [
-    { id: -1, packages: ['Instagram', 'YouTube', 'Reddit'], starts_at: parseDateKey(date).setHours(14), ends_at: parseDateKey(date).setHours(16) },
-    { id: -2, packages: ['TikTok', 'Discord'], starts_at: parseDateKey(date).setHours(19), ends_at: parseDateKey(date).setHours(21) },
-  ] : blocks;
   const clock = preview ? parseDateKey(date).setHours(8) : now;
   const nextAlarm = alarms.find(alarm => alarm.status === 'scheduled' && computeAlarmTriggerMillis(date, alarm.time_hm) > clock);
-  const nextBlock = periods.find(block => block.starts_at > clock);
-  const activeBlock = periods.find(block => block.starts_at <= clock && block.ends_at > clock);
-  const blockSubtitle = nextBlock ? 'Next · ' + blockPeriod(nextBlock, date)
-    : activeBlock ? 'Active until ' + blockTime(activeBlock.ends_at, date) : 'No more blocks today';
   const done = tasks.filter(task => task.completed).length;
   const complete = tasks.length > 0 && done === tasks.length;
   const primary = { color: colors.text };
@@ -216,10 +188,11 @@ export function TodayPanel({ repo, date, frozen, rest, revision, onChanged, onAd
     <ScrollView style={styles.grow} contentContainerStyle={styles.content}>
       <View style={styles.row}>
         <View style={styles.grow}>
-          <Text style={[styles.heading, primary]}>Today</Text>
+          <PageTitle title="Today" expanded={showInfo} onToggle={() => setShowInfo(open => !open)} size={30} />
         </View>
-        <MenuButton onPress={onMenu} />
+        <MenuButton onPress={onMenu} missingPermission={calendarPermissionMissing} />
       </View>
+      {showInfo && <PageInfo description="See today’s tasks and upcoming alarms. Pick what to focus on and review unfinished tasks from yesterday." />}
       {__DEV__ && <Pressable style={styles.button} onPress={() => setSamples(preview ? undefined : sampleTasks(date))}>
         <Text style={{ color: colors.textSecondary }}>{preview ? 'Dev preview · Show real tasks' : 'Dev · Show sample tasks'}</Text>
       </Pressable>}
@@ -262,7 +235,7 @@ export function TodayPanel({ repo, date, frozen, rest, revision, onChanged, onAd
       {tasks.length > 0 && <View style={{ gap: 12 }}>
         {tasks.map(row)}
       </View>}
-      {(alarms.length > 0 || periods.length > 0) && <View style={[styles.card, card]}>
+      {alarms.length > 0 && <View style={[styles.card, card]}>
         {alarms.length > 0 && <View>
           <Pressable style={styles.row} accessibilityRole="button" accessibilityState={{ expanded: alarmsOpen }}
             onPress={() => setAlarmsOpen(!alarmsOpen)}>
@@ -273,7 +246,7 @@ export function TodayPanel({ repo, date, frozen, rest, revision, onChanged, onAd
             </View>
             <MaterialCommunityIcons name={alarmsOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSecondary} />
           </Pressable>
-          {alarmsOpen && <View style={styles.blockList}>
+          {alarmsOpen && <View style={styles.alarmList}>
             {alarms.map(alarm => (
               <View key={alarm.time_hm} style={styles.timeRow}>
                 <Text style={primary}>{formatTimeHmLabel(alarm.time_hm)}</Text>
@@ -282,30 +255,7 @@ export function TodayPanel({ repo, date, frozen, rest, revision, onChanged, onAd
             ))}
           </View>}
         </View>}
-        {periods.length > 0 && <View>
-          <Pressable style={styles.row} accessibilityRole="button" accessibilityState={{ expanded: blocksOpen }}
-            onPress={() => setBlocksOpen(!blocksOpen)}>
-            <MaterialCommunityIcons name="cancel" size={21} color={colors.violet} />
-            <View style={styles.grow}>
-              <Text style={[styles.scheduleTitle, primary]}>{periods.length === 1 ? 'App block' : 'App blocks'} ({periods.length})</Text>
-              <Text style={secondary}>{blockSubtitle}</Text>
-            </View>
-            <MaterialCommunityIcons name={blocksOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSecondary} />
-          </Pressable>
-          {blocksOpen && <View style={styles.blockList}>
-            {periods.map(block => (
-              <View key={block.id} style={[styles.period, { borderTopColor: colors.surfaceBorder }]}>
-                <View style={styles.timeRow}>
-                  <Text style={[styles.grow, styles.scheduleTitle, primary]}>{blockPeriod(block, date)}</Text>
-                  <Text style={secondary}>{block.ends_at <= clock ? 'Ended' : block.starts_at <= clock ? 'Active' : 'Scheduled'}</Text>
-                </View>
-                {block.packages.map(name => (
-                  <Text key={name} style={secondary}>{appLabels.get(name) ?? name}</Text>
-                ))}
-              </View>
-            ))}
-          </View>}
-        </View>}
+
       </View>}
       {!preview && review.length > 0 && <View style={[styles.card, card]}>
         <Pressable style={styles.row} onPress={() => setExpanded(!expanded)}>
@@ -329,29 +279,16 @@ export function TodayPanel({ repo, date, frozen, rest, revision, onChanged, onAd
   );
 }
 
-function blockPeriod(block: AppBlockSchedule, date: string) {
-  return blockTime(block.starts_at, date) + ' – ' + blockTime(block.ends_at, date);
-}
-
-function blockTime(timestamp: number, date: string) {
-  const time = new Date(timestamp);
-  const label = time.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-  if (timestamp < parseDateKey(date).getTime()) return 'Yesterday ' + label;
-  return timestamp >= parseDateKey(addDaysToDateKey(date, 1)).getTime() ? 'Tomorrow ' + label : label;
-}
-
 const styles = StyleSheet.create({
   content: { padding: 18, gap: 16 },
   grow: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
-  heading: { fontSize: 30, fontWeight: '700' },
   dateHeading: { fontSize: 14, fontWeight: '400' },
   count: { fontSize: 17, fontWeight: '700' },
   progress: { alignItems: 'center', justifyContent: 'center' },
   percentage: { position: 'absolute', fontSize: 14, fontWeight: '700' },
-  blockList: { paddingLeft: 29, paddingBottom: 12, gap: 8 },
+  alarmList: { paddingLeft: 29, paddingBottom: 12, gap: 8 },
   scheduleTitle: { fontWeight: '600', fontSize: 15 },
-  period: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10, gap: 6 },
   timeRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   button: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: 16, borderWidth: 1, padding: 14, gap: 8 },

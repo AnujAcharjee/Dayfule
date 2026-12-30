@@ -91,7 +91,7 @@ export function PhoneAppMenu({ close, openWidget, initialPage = null }: {
                 {[
                   ['notifications', 'Notifications · Alarm and Daily Reminders'],
                   ['exact', 'Exact alarms'], ['screen', 'Full-screen alerts'],
-                  ['block', 'App Block · Accessibility'], ['calendar', 'Calendar events'],
+                  ['calendar', 'Calendar events'],
                 ].map(([key, label]) => (
                   <div key={key} className={groupStyle}>
                     <MenuRow title={label} icon={<ShieldCheck size={14} />} checked={state.permissions[key]}

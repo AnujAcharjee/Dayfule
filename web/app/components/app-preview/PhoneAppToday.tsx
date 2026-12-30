@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { AlarmClock, Ban, Check, ChevronDown, MoreHorizontal, Plus } from 'lucide-react';
+import { AlarmClock, Check, ChevronDown, MoreHorizontal, Plus } from 'lucide-react';
 import { CAMPAIGN } from '../../campaign';
 import { addDaysKey, orderedTasks, useDemo, type DemoTask, type TaskPriority } from '../../state/demoStore';
 import { ProgressRingSvg } from './ProgressRingSvg';
@@ -20,7 +20,6 @@ export function PhoneAppToday() {
   const focus = tasks.find(task => task.id === state.focusId && !task.completed) ?? tasks.find(task => !task.completed);
   const rest = state.dayModes[date] === 'break';
   const alarms = Object.keys(state.wakeAlarms).filter(key => key.startsWith(date)).sort();
-  const blocks = state.blocks.filter(block => block.start < addDaysKey(date, 1) && block.end > date);
   const dark = state.demoTheme === 'dark';
   const muted = dark ? 'text-zinc-400' : 'text-slate-600';
   const accent = dark ? 'text-orange-400' : 'text-orange-700';
@@ -99,23 +98,13 @@ export function PhoneAppToday() {
           </div>}
         </div>
       ))}
-      {(alarms.length > 0 || blocks.length > 0) && <section className="rounded-xl border border-current/15 p-3 space-y-3">
+      {alarms.length > 0 && <section className="rounded-xl border border-current/15 p-3 space-y-3">
         {alarms.length > 0 && <details>
           <summary className="flex cursor-pointer items-center gap-2"><AlarmClock size={16} className="text-teal-600" />
             <span className="flex-1 font-semibold">Alarms ({alarms.length})<small className={'block font-normal ' + muted}>{state.permissions.notifications && state.permissions.exact && state.permissions.screen ? 'Next · ' + alarms[0].slice(11) : 'Paused · Check permissions'}</small></span>
             <ChevronDown size={14} />
           </summary>
           {alarms.map(key => <p key={key} className="mt-2 pl-6">{key.slice(11)} · Scheduled</p>)}
-        </details>}
-        {blocks.length > 0 && <details>
-          <summary className="flex cursor-pointer items-center gap-2"><Ban size={16} className="text-violet-500" />
-            <span className="flex-1 font-semibold">App blocks ({blocks.length})<small className={'block font-normal ' + muted}>{state.permissions.block ? 'Next · ' + blocks[0].start.slice(11) + ' – ' + blocks[0].end.slice(11) : 'Paused · Check permissions'}</small></span>
-            <ChevronDown size={14} />
-          </summary>
-          {blocks.map(block => <div key={block.start + block.apps.join()} className="mt-2 border-t border-current/10 pt-2 pl-6">
-            <strong>{block.start.slice(11)} – {block.end.slice(11)}{block.end.startsWith(date) ? '' : ' tomorrow'}</strong>
-            {block.apps.map(app => <p key={app} className={muted}>{app}</p>)}
-          </div>)}
         </details>}
       </section>}
     </div>

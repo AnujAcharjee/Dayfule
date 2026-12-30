@@ -21,32 +21,26 @@ import { YearHeader } from '@/components/YearHeader';
 import { YearGrid } from '@/components/YearGrid';
 import { DayDetailModal } from '@/components/DayDetailModal';
 import { PlanPage } from '@/components/PlanPage';
-import { TaskEditorModal, TaskRepeatOption } from '@/components/TaskEditorModal';
+import { TaskEditorModal } from '@/components/TaskEditorModal';
+import { saveTaskEdit, type TaskEdit } from '@/database/taskEditing';
 import { AlarmPage } from '@/components/AlarmPage';
 import { WakeAlarmRinging } from '@/components/WakeAlarmRinging';
-import { AppBlockPage } from '@/components/AppBlockPage';
+import { FocusPage } from '@/components/FocusPage';
 import { syncTodayWidget } from '@/widgets/widgetManager';
 import { AppWalkthrough } from '@/components/AppWalkthrough';
-import { importTodayCalendar } from '@/utils/deviceCalendar';
+import { calendarPermissionGranted, decodeCalendarSelection, deviceCalendarAvailable, importTodayCalendar } from '@/utils/deviceCalendar';
 import { DayfuleMenu } from '@/components/DayfuleMenu';
-import { listenForDailyReview, reconcileReminder, reminderSupported, reminderAccessGranted } from '@/utils/dailyReminder';
+import { listenForDailyReview, reconcileReminder, reminderSupported } from '@/utils/dailyReminder';
 import {
-  consumePendingNativeStop,
-  getActiveNativeRingingAlarm,
   isNativeWakeAlarmAvailable,
   listenForNativeAlarmEvents,
   listenForWakeAlarmNotifications,
-  alarmAccessGranted,
-  reconcileSystemAlarms,
-  startAlarmSoundAndVibration,
-  stopAlarmSoundAndVibration,
 } from '@/utils/wakeAlarmManager';
+import { finishWakeAlarm, refreshWakeAlarmState, startScheduledWakeAlarm } from '@/utils/wakeAlarmLifecycle';
 import {
-  addDaysToDateKey,
   computeAlarmTriggerMillis,
   generateYearDays,
   calculateYearStats,
-  getDateRangeWithWeekdays,
   getTodayKey,
 } from '@/utils/dateUtils';
 
@@ -70,7 +64,7 @@ export default function IndexScreen() {
   const [pendingDate, setPendingDate] = useState<string | null>(null);
   const [archived, setArchived] = useState(false);
   const [archiveYears, setArchiveYears] = useState<number[]>([]);
-  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [calendarPermissionMissing, setCalendarPermissionMissing] = useState(false);
 
   // Selected day for modal
   const [selectedDay, setSelectedDay] = useState<DayProgress | null>(null);
@@ -83,44 +77,31 @@ export default function IndexScreen() {
   const selectedYear = calendarOpen ? calendarYear : Number(todayKey.slice(0, 4));
   const [ringingAlarm, setRingingAlarm] = useState<WakeAlarm | null>(null);
 
-  // Sync Today's tasks to the home screen widget
-  const refreshTodayWidget = useCallback(async () => {
-    try {
-      const todayKey = getTodayKey();
-      const [todayTasks, isBreak, isExam] = await Promise.all([
-        repo.getTasksByDate(todayKey),
-        repo.isBreakDay(todayKey),
-        repo.isExamDay(todayKey),
-      ]);
-      const privateWidget = await repo.getSetting('privateWidget') === 'on';
-      const widgetTasks = todayTasks.map((task) => ({
-        ...task,
-        title: privateWidget ? 'Task' : task.is_calendar_import ? 'Calendar event' : task.title,
-      }));
-      await syncTodayWidget(widgetTasks, isBreak, isExam, mode);
-    } catch (err) {
-      console.warn('Widget update error', err);
-    }
-  }, [repo, mode]);
+  const refreshTodayWidget = useCallback(
+    () => syncTodayWidget(repo, mode),
+    [repo, mode]
+  );
 
   // Load data for the selected year
   const loadYearData = useCallback(async () => {
     setLoading(true);
     try {
-      const [aggs, breaks, exams, archives, eveningSetting, morningSetting] = await Promise.all([
+      const [aggs, breaks, exams, archives, calendarSelection] = await Promise.all([
         repo.getYearAggregations(selectedYear),
         repo.getYearBreakDays(selectedYear),
         repo.getYearExamDays(selectedYear),
         repo.getArchivedYears(),
-        repo.getSetting('dailyReminder'),
-        repo.getSetting('dailyMorningReminder'),
+        deviceCalendarAvailable ? repo.getSetting('calendarImport') : undefined,
       ]);
       setAggregations(aggs);
       setBreakDays(breaks);
       setExamDays(exams);
       setArchived(archives.some(({ year }) => year === selectedYear));
       setArchiveYears(archives.map(({ year }) => year));
-      setReminderEnabled((eveningSetting === 'on' || morningSetting === 'on') && await reminderAccessGranted().catch(() => false));
+      setCalendarPermissionMissing(
+        deviceCalendarAvailable && decodeCalendarSelection(calendarSelection).length > 0
+          && await calendarPermissionGranted().catch(() => undefined) === false
+      );
       await refreshTodayWidget();
     } catch (err) {
       console.error('Failed to load year data', err);
@@ -169,25 +150,16 @@ export default function IndexScreen() {
     };
   }, [repo, loadYearData]);
 
-  const openAlarmRinging = useCallback(async (alarm: WakeAlarm) => {
-    if (!await alarmAccessGranted().catch(() => false)) return;
-    void startAlarmSoundAndVibration(alarm.id, `Wake Up · ${alarm.time_hm}`);
-    setRingingAlarm(alarm);
-  }, []);
+  const openAlarmRinging = useCallback(async (alarmId: string) => {
+    const alarm = await startScheduledWakeAlarm(repo, alarmId);
+    if (alarm) setRingingAlarm(alarm);
+  }, [repo]);
 
   const syncWakeAlarms = useCallback(async () => {
     try {
-      const pendingNative = await consumePendingNativeStop();
-      if (pendingNative) await repo.dismissWakeAlarm(pendingNative.alarmId);
-      const activeRing = await getActiveNativeRingingAlarm();
-      if (activeRing) {
-        setRingingAlarm(await repo.getWakeAlarmById(activeRing.alarmId));
-      } else if (pendingNative) {
-        setRingingAlarm((current) => current?.id === pendingNative.alarmId ? null : current);
-      }
-
-      const upcoming = await repo.getWakeAlarms(getTodayKey());
-      await reconcileSystemAlarms(upcoming);
+      const { activeAlarm, stoppedId } = await refreshWakeAlarmState(repo);
+      if (activeAlarm) setRingingAlarm(activeAlarm);
+      else if (stoppedId) setRingingAlarm(current => current?.id === stoppedId ? null : current);
     } catch (err) {
       console.warn('Wake alarm sync error', err);
     }
@@ -209,12 +181,7 @@ export default function IndexScreen() {
     const foreground = AppState.addEventListener('change', (state) => { if (state === 'active') refresh(); });
     const stop = reminderSupported ? listenForDailyReview(setPendingDate) : undefined;
     const stopWakeListener = reminderSupported
-      ? listenForWakeAlarmNotifications(async (alarmId) => {
-          const alarm = await repo.getWakeAlarmById(alarmId);
-          if (alarm && alarm.status === 'scheduled') {
-            void openAlarmRinging(alarm);
-          }
-        })
+      ? listenForWakeAlarmNotifications(openAlarmRinging)
       : undefined;
     const stopNativeEvents = listenForNativeAlarmEvents(
       async (alarmId) => {
@@ -224,8 +191,7 @@ export default function IndexScreen() {
         }
       },
       async (alarmId) => {
-        await consumePendingNativeStop();
-        await repo.dismissWakeAlarm(alarmId);
+        await finishWakeAlarm(repo, alarmId, 'native');
         setRingingAlarm((current) => current?.id === alarmId ? null : current);
       }
     );
@@ -251,10 +217,10 @@ export default function IndexScreen() {
         const delay = computeAlarmTriggerMillis(alarm.date_str, alarm.time_hm) - Date.now();
         if (delay > 0) {
           timers.push(setTimeout(() => {
-            if (!cancelled) void openAlarmRinging(alarm);
+            if (!cancelled) void openAlarmRinging(alarm.id);
           }, delay));
         } else if (delay > -10 * 60 * 1000) {
-          void openAlarmRinging(alarm);
+          void openAlarmRinging(alarm.id);
         }
       }
     };
@@ -364,43 +330,16 @@ export default function IndexScreen() {
     priority: TaskPriority;
     weekdays: number[];
   }) => {
-    await repo.createPlanWithTasks(data);
+    const { count } = await repo.createPlanWithTasks(data);
     await loadYearData();
+    return count;
   };
 
   // Quick-add task (or 1-week plan) directly for Today
-  const handleQuickAddTodaySave = async (data: {
-    title: string;
-    notes?: string;
-    priority: TaskPriority;
-    repeat?: TaskRepeatOption;
-  }) => {
+  const handleQuickAddTodaySave = async (data: TaskEdit) => {
     try {
-      const today = getTodayKey();
-      if (editingToday) {
-        await repo.updateTask(editingToday.id, { ...data, notes: data.notes ?? null });
-        setEditingToday(undefined);
-      } else if (data.repeat && data.repeat !== 'single') {
-        const weekdays = data.repeat === 'weekdays' ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6];
-        const endDate = addDaysToDateKey(today, 6);
-        const targetDates = getDateRangeWithWeekdays(today, endDate, weekdays).filter(
-          (date) => date >= today && !archiveYears.includes(Number(date.slice(0, 4)))
-        );
-        await repo.createPlanWithTasks({
-          date_strings: targetDates,
-          title: data.title,
-          notes: data.notes,
-          priority: data.priority,
-          weekdays,
-        });
-      } else {
-        await repo.createTask({
-          date_str: today,
-          title: data.title,
-          notes: data.notes,
-          priority: data.priority,
-        });
-      }
+      await saveTaskEdit(repo, getTodayKey(), data, editingToday?.id);
+      setEditingToday(undefined);
       setQuickAddTodayVisible(false);
       await loadYearData();
     } catch (err) {
@@ -418,15 +357,15 @@ export default function IndexScreen() {
           onPrevYear={() => setSelectedYear(y => y - 1)}
           onNextYear={() => setSelectedYear(y => y + 1)}
           archived={archived}
-          reminderEnabled={reminderEnabled}
+          calendarPermissionMissing={calendarPermissionMissing}
         />
       ) : page === 'plan' ? (
         <PlanPage onMenu={() => setMenuOpen(true)} repo={repo} archiveYears={archiveYears} breakDays={breakDays}
           onSave={handleSaveStretchTask} onPlansChanged={() => void loadYearData()} />
       ) : page === 'alarm' ? (
         <AlarmPage onMenu={() => setMenuOpen(true)} repo={repo} breakDays={breakDays} onAlarmsChanged={() => void loadYearData()} />
-      ) : page === 'block' && Platform.OS === 'android' ? (
-        <AppBlockPage onMenu={() => setMenuOpen(true)} />
+      ) : page === 'focus' && Platform.OS === 'android' ? (
+        <FocusPage onMenu={() => setMenuOpen(true)} />
       ) : (
         <TodayPanel
           key={todayKey}
@@ -435,6 +374,7 @@ export default function IndexScreen() {
           rest={!!todayDay?.isBreakDay}
           frozen={archived || !!todayDay?.isBreakDay}
           revision={aggregations}
+          calendarPermissionMissing={calendarPermissionMissing}
           onChanged={handleDayUpdated}
           onAdd={() => setQuickAddTodayVisible(true)}
           onEdit={task => { setEditingToday(task); setQuickAddTodayVisible(true); }}
@@ -476,9 +416,9 @@ export default function IndexScreen() {
           ['Calendar', 'calendar-month-outline', 'calendar'],
           ['Plan', 'calendar-range', 'plan'],
           ['Alarm', 'alarm', 'alarm'],
-          ['App Block', 'cancel', 'block'],
+          ['Focus', 'target', 'focus'],
         ] as const).map(([label, icon, target]) => {
-          if (target === 'block' && Platform.OS !== 'android') return null;
+          if (target === 'focus' && Platform.OS !== 'android') return null;
           const selected = (page ?? 'today') === target;
           const onPress = target === 'today' ? handleJumpToToday : () => router.setParams({ page: target });
           const color = selected ? colors.text : colors.textSecondary;
@@ -502,7 +442,6 @@ export default function IndexScreen() {
         }}
         onDayUpdated={handleDayUpdated}
         onOpenToday={handleJumpToToday}
-        archiveYears={archiveYears}
         currentStreak={stats.currentStreak}
       />
 
@@ -519,8 +458,7 @@ export default function IndexScreen() {
         alarm={ringingAlarm}
         onStop={async () => {
           if (!ringingAlarm) return;
-          await stopAlarmSoundAndVibration();
-          await repo.dismissWakeAlarm(ringingAlarm.id);
+          await finishWakeAlarm(repo, ringingAlarm.id, 'app');
           setRingingAlarm((current) => current?.id === ringingAlarm.id ? null : current);
         }}
       />

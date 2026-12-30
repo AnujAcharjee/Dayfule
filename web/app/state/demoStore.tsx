@@ -26,12 +26,6 @@ export interface DemoTask {
   isCalendarEvent?: boolean;
 }
 
-export interface DemoBlock {
-  start: string;
-  end: string;
-  apps: string[];
-}
-
 export function orderedTasks(tasks: DemoTask[]) {
   const rank = { high: 0, normal: 1, low: 2 };
   return [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed) || rank[a.priority] - rank[b.priority]);
@@ -45,7 +39,6 @@ export interface DemoState {
   plannerPreset: PlannerPreset;
   widgetPrivate: boolean;
   wakeAlarms: Record<string, { time: string; taskId: string; priority: TaskPriority }>;
-  blocks: DemoBlock[];
   focusId?: string;
   permissions: Record<string, boolean>;
   calendars: string[];
@@ -54,9 +47,12 @@ export interface DemoState {
   interactions: {
     addedTask: boolean;
     savedPlan: boolean;
-    savedBlock: boolean;
     toggledMode: boolean;
     toggledTheme: boolean;
+    pinnedTask: boolean;
+    movedTask: boolean;
+    importedEvent: boolean;
+    hidWidgetTitles: boolean;
   };
 }
 
@@ -82,7 +78,6 @@ type Action =
   | { type: 'SET_WAKE_ALARMS'; dates: string[]; time: string; timeLabel: string; priority: TaskPriority }
   | { type: 'PERMISSION'; key: string }
   | { type: 'IMPORT_CALENDARS'; ids: string[] }
-  | { type: 'SET_BLOCKS'; blocks: DemoBlock[] }
   | { type: 'PIN_TASK'; taskId?: string }
   | { type: 'MOVE_TASK'; taskId: string }
   | { type: 'CANCEL_WAKE_ALARM'; key: string }
@@ -192,21 +187,20 @@ function createInitialState(resolutionId: ResolutionId = 'read'): DemoState {
     demoTheme: 'dark',
     plannerPreset: '7d',
     widgetPrivate: false,
-    permissions: { notifications: true, exact: true, screen: true, block: true, calendar: true },
+    permissions: { notifications: true, exact: true, screen: true, calendar: true },
     calendars: [],
     wakeAlarms: { [CAMPAIGN.demoDate + 'T06:30']: { time: '06:30', taskId: 'jan8-wake', priority: 'high' } },
-    blocks: [
-      { start: '2027-01-08T14:00', end: '2027-01-08T16:00', apps: ['Instagram', 'YouTube'] },
-      { start: '2027-01-08T19:00', end: '2027-01-08T21:00', apps: ['Reddit'] },
-    ],
     dayModes: buildInitialDayModes(),
     tasksByDate: buildSeededTasks(resolutionId),
     interactions: {
       addedTask: false,
       savedPlan: false,
-      savedBlock: false,
       toggledMode: false,
       toggledTheme: false,
+      pinnedTask: false,
+      movedTask: false,
+      importedEvent: false,
+      hidWidgetTitles: false,
     },
   };
 }
@@ -480,7 +474,11 @@ function demoReducer(state: DemoState, action: Action): DemoState {
     }
 
     case 'PIN_TASK':
-      return { ...state, focusId: action.taskId };
+      return {
+        ...state,
+        focusId: action.taskId,
+        interactions: { ...state.interactions, pinnedTask: state.interactions.pinnedTask || action.taskId !== undefined },
+      };
 
     case 'MOVE_TASK': {
       const today = CAMPAIGN.demoDate;
@@ -488,11 +486,15 @@ function demoReducer(state: DemoState, action: Action): DemoState {
       const tasks = state.tasksByDate[today] ?? [];
       const task = tasks.find(item => item.id === action.taskId);
       if (!task || task.completed || state.dayModes[tomorrow] === 'break') return state;
-      return { ...state, tasksByDate: {
-        ...state.tasksByDate,
-        [today]: tasks.filter(item => item.id !== task.id),
-        [tomorrow]: [...(state.tasksByDate[tomorrow] ?? []), task],
-      }};
+      return {
+        ...state,
+        interactions: { ...state.interactions, movedTask: true },
+        tasksByDate: {
+          ...state.tasksByDate,
+          [today]: tasks.filter(item => item.id !== task.id),
+          [tomorrow]: [...(state.tasksByDate[tomorrow] ?? []), task],
+        },
+      };
     }
 
     case 'PERMISSION':
@@ -505,19 +507,13 @@ function demoReducer(state: DemoState, action: Action): DemoState {
       const added = action.ids.filter(id => !tasks.some(task => task.id === 'calendar-' + id)).map(id => ({
         id: 'calendar-' + id, title: titles[id], priority: 'normal' as const, completed: false, isCalendarEvent: true,
       }));
-      return { ...state, calendars: action.ids, tasksByDate: { ...state.tasksByDate, [CAMPAIGN.demoDate]: [...tasks, ...added] } };
-    }
-
-    case 'SET_BLOCKS':
-      if (!state.permissions.block) return state;
       return {
         ...state,
-        blocks: action.blocks,
-        interactions: {
-          ...state.interactions,
-          savedBlock: state.interactions.savedBlock || action.blocks.length > state.blocks.length,
-        },
+        calendars: action.ids,
+        interactions: { ...state.interactions, importedEvent: state.interactions.importedEvent || added.length > 0 },
+        tasksByDate: { ...state.tasksByDate, [CAMPAIGN.demoDate]: [...tasks, ...added] },
       };
+    }
 
     case 'SET_WAKE_ALARMS': {
       if (!state.permissions.notifications || !state.permissions.exact || !state.permissions.screen) return state;
@@ -553,7 +549,11 @@ function demoReducer(state: DemoState, action: Action): DemoState {
     }
 
     case 'TOGGLE_WIDGET_PRIVACY':
-      return { ...state, widgetPrivate: !state.widgetPrivate };
+      return {
+        ...state,
+        widgetPrivate: !state.widgetPrivate,
+        interactions: { ...state.interactions, hidWidgetTitles: state.interactions.hidWidgetTitles || !state.widgetPrivate },
+      };
 
     case 'RESET_DEMO':
       return {

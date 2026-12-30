@@ -1,7 +1,9 @@
 import { MenuButton } from './MenuButton';
+import { PageInfo, PageTitle } from './PageTitle';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
+  Alert,
   Text,
   TextInput,
   TouchableOpacity,
@@ -17,6 +19,7 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { TaskPriority } from '@/types';
 import { TasksRepository } from '@/database/tasksRepository';
+import { eligiblePlanDates } from '@/database/taskEditing';
 import { useTheme } from '@/context/ThemeContext';
 import {
   formatDateKey,
@@ -50,7 +53,7 @@ interface PlanPageProps {
     notes?: string;
     priority: TaskPriority;
     weekdays: number[];
-  }) => Promise<void>;
+  }) => Promise<number>;
   onPlansChanged: () => void;
 }
 
@@ -65,6 +68,7 @@ export const PlanPage: React.FC<PlanPageProps> = ({
   onSave,
   onPlansChanged,
 }) => {
+  const [showInfo, setShowInfo] = useState(false);
   const { colors, button } = useTheme();
 
   const todayKey = getTodayKey();
@@ -127,13 +131,7 @@ export const PlanPage: React.FC<PlanPageProps> = ({
   );
 
   const selectedDates = useMemo(
-    () =>
-      matchingDates.filter(
-        (date) =>
-          date >= todayKey &&
-          !archiveYears.includes(Number(date.slice(0, 4))) &&
-          !breakDays?.has(date)
-      ),
+    () => eligiblePlanDates(matchingDates, todayKey, new Set(archiveYears), breakDays),
     [matchingDates, todayKey, archiveYears, breakDays]
   );
 
@@ -235,7 +233,7 @@ export const PlanPage: React.FC<PlanPageProps> = ({
     savingRef.current = true;
     setSaving(true);
     try {
-      await onSave({
+      const count = await onSave({
         date_strings: selectedDates,
         title: title.trim(),
         notes: notes.trim() || undefined,
@@ -249,6 +247,9 @@ export const PlanPage: React.FC<PlanPageProps> = ({
       setError('');
       setPlansRefresh(n => n + 1);
       setActiveTab('manage');
+      if (count < selectedDates.length) {
+        Alert.alert('Plan saved', `Tasks were added on ${count} of ${selectedDates.length} selected days. Some dates are no longer editable.`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save multi-day plan');
     } finally {
@@ -285,9 +286,10 @@ export const PlanPage: React.FC<PlanPageProps> = ({
       >
         <View style={[styles.page, { backgroundColor: colors.background }]}>
           <View style={styles.header}>
-            <Text accessibilityRole="header" style={[styles.headerTitle, { color: colors.text }]}>Plan</Text>
+            <PageTitle title="Plan" expanded={showInfo} onToggle={() => setShowInfo(open => !open)} />
             <MenuButton onPress={onMenu} />
           </View>
+          {showInfo && <View style={styles.infoPanel}><PageInfo description="Schedule a task across several dates. Use Manage to review progress or remove upcoming tasks from a plan." /></View>}
           {/* Soft Segmented Tabs */}
           <View style={[styles.tabBar, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
             <TouchableOpacity
@@ -641,11 +643,7 @@ const styles = StyleSheet.create({
   overlay: { flex: 1 },
   page: { flex: 1, paddingHorizontal: 18, paddingTop: 12 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  headerTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
+  infoPanel: { marginBottom: 12 },
   tabBar: {
     flexDirection: 'row',
     borderRadius: 11,

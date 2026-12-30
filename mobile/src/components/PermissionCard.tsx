@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '@/context/ThemeContext';
-import { appBlockNative } from '@/utils/appBlockManager';
 import { calendarPermissionGranted, deviceCalendarAvailable, requestDeviceCalendarAccess } from '@/utils/deviceCalendar';
 import { prepareReminder, reminderAccessGranted } from '@/utils/dailyReminder';
 import {
@@ -41,12 +40,6 @@ const permissions = {
     check: calendarPermissionGranted,
     request: requestDeviceCalendarAccess,
   },
-  block: {
-    title: 'App Block · Accessibility',
-    explanation: 'In Android Accessibility settings, select Dayfule App Block and allow access. Android may call this full control. Dayfule checks which app is open to enforce blocks. It cannot read screen content and keeps no usage history.',
-    check: async () => !!await appBlockNative?.isEnabled(),
-    request: async () => appBlockNative?.openSettings(),
-  },
 };
 
 export type PermissionKind = keyof typeof permissions;
@@ -57,7 +50,6 @@ export const alarmPermissions: PermissionKind[] = Platform.OS === 'android'
 
 function available(kind: PermissionKind) {
   if (kind === 'calendar') return deviceCalendarAvailable;
-  if (kind === 'block') return !!appBlockNative;
   if (kind === 'exact' || kind === 'screen') return isNativeWakeAlarmAvailable();
   return true;
 }
@@ -91,7 +83,7 @@ export function PermissionCard({ kind, onChange }: { kind: PermissionKind; onCha
   async function openSettings() {
     try {
       if (kind === 'alarm' && await openAlarmNotificationSettings()) return;
-      if (kind === 'block' || kind === 'screen' || kind === 'exact') {
+      if (kind === 'screen' || kind === 'exact') {
         await permission.request();
         return;
       }
@@ -118,7 +110,7 @@ export function PermissionCard({ kind, onChange }: { kind: PermissionKind; onCha
   return (
     <View style={[styles.card, { borderColor: colors.surfaceBorder, backgroundColor: colors.surface }]}>
       <View style={styles.row}>
-        <MaterialCommunityIcons name={granted ? 'check-circle' : 'shield-outline'} size={20}
+        <MaterialCommunityIcons name={kind === 'alarm' ? 'alarm' : granted ? 'check-circle' : 'shield-outline'} size={20}
           color={granted ? colors.teal : colors.textSecondary} />
         <Text style={[styles.title, { color: colors.text }]}>{permission.title}</Text>
       </View>
@@ -138,7 +130,7 @@ export function PermissionCard({ kind, onChange }: { kind: PermissionKind; onCha
           <Pressable accessibilityRole="button" disabled={busy || granted === undefined}
             style={[styles.action, button]} onPress={() => void request()}>
             <Text style={{ color: colors.text, fontWeight: '600' }}>
-              {busy || granted === undefined ? 'Checking…' : kind === 'block' ? 'Open Accessibility settings' : kind === 'calendar' ? 'Allow calendar access' : 'Allow ' + permission.title.toLowerCase()}
+              {busy || granted === undefined ? 'Checking…' : kind === 'calendar' ? 'Allow calendar access' : 'Allow ' + permission.title.toLowerCase()}
             </Text>
           </Pressable>
           {!!message && <>

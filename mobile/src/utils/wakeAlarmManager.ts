@@ -16,6 +16,7 @@ interface WakeAlarmNativeModule {
   openNotificationSettings(): Promise<boolean>;
   scheduleAlarm(alarmId: string, triggerAtMillis: number, label: string): Promise<boolean>;
   cancelAlarm(alarmId: string): Promise<boolean>;
+  getScheduledAlarmIds?(): Promise<string[]>;
   startInAppRing(alarmId: string, label: string): Promise<boolean>;
   stopRinging(): Promise<boolean>;
   getActiveRingingAlarm(): Promise<{ alarmId: string; label: string } | null>;
@@ -125,7 +126,7 @@ export async function alarmAccessGranted() {
   return access.every(Boolean);
 }
 
-export async function scheduleSingleSystemAlarm(alarm: WakeAlarm): Promise<boolean> {
+async function scheduleSingleSystemAlarm(alarm: WakeAlarm): Promise<boolean> {
   if (alarm.status !== 'scheduled') return false;
   const triggerMs = computeAlarmTriggerMillis(alarm.date_str, alarm.time_hm);
   if (triggerMs <= Date.now()) return false;
@@ -164,47 +165,49 @@ export async function scheduleSingleSystemAlarm(alarm: WakeAlarm): Promise<boole
   }
 }
 
-export async function cancelSystemAlarm(alarmId: string): Promise<void> {
+export async function cancelSystemAlarm(alarmId: string): Promise<boolean> {
+  let nativeCancelled = true;
   if (isNativeWakeAlarmAvailable() && nativeModule) {
-    try {
-      await nativeModule.cancelAlarm(alarmId);
-    } catch {
-      // Ignore native cancel errors
-    }
+    nativeCancelled = await nativeModule.cancelAlarm(alarmId).catch(() => false);
   }
-  try {
-    await Notifications.cancelScheduledNotificationAsync(alarmId);
-  } catch {
-    // Ignore if not scheduled via Notifications
-  }
+  const notificationCancelled = await Notifications.cancelScheduledNotificationAsync(alarmId).then(() => true, () => false);
+  return nativeCancelled && (isNativeWakeAlarmAvailable() || notificationCancelled);
 }
 
-export async function reconcileSystemAlarms(alarms: WakeAlarm[]): Promise<void> {
+export async function reconcileSystemAlarms(alarms: WakeAlarm[]): Promise<Set<string>> {
   const allowed = await alarmAccessGranted().catch(() => false);
-  const activeIds = new Set(
-    alarms
-      .filter((a) => allowed && a.status === 'scheduled' && computeAlarmTriggerMillis(a.date_str, a.time_hm) > Date.now())
-      .map((a) => a.id)
-  );
+  const useNative = isNativeWakeAlarmAvailable();
+  const now = Date.now();
+  const desired = allowed ? alarms.filter(alarm => alarm.status === 'scheduled') : [];
+  const desiredIds = new Set(desired.map(alarm => alarm.id));
+
+  if (useNative && nativeModule) {
+    const registered = await nativeModule.getScheduledAlarmIds?.().catch(() => undefined);
+    const idsToCheck = registered ?? alarms.map(alarm => alarm.id);
+    for (const id of idsToCheck) {
+      if (!desiredIds.has(id)) await cancelSystemAlarm(id);
+    }
+  }
 
   try {
     const scheduledNotifs = await Notifications.getAllScheduledNotificationsAsync();
     await Promise.all(
       scheduledNotifs
         .filter((req) => req.content.data?.kind === WAKE_ALARM_NOTIFICATION_KIND)
-        .filter((req) => !activeIds.has(String(req.content.data?.alarmId ?? req.identifier)))
+        .filter((req) => useNative || !desiredIds.has(String(req.content.data?.alarmId ?? req.identifier)))
         .map((req) => Notifications.cancelScheduledNotificationAsync(req.identifier))
     );
   } catch {
     // Ignore notification listing errors
   }
 
-  for (const alarm of alarms) {
-    if (!allowed) await cancelSystemAlarm(alarm.id);
-    if (activeIds.has(alarm.id)) {
-      await scheduleSingleSystemAlarm(alarm);
+  const scheduledIds = new Set<string>();
+  for (const alarm of desired) {
+    if (computeAlarmTriggerMillis(alarm.date_str, alarm.time_hm) > now && await scheduleSingleSystemAlarm(alarm)) {
+      scheduledIds.add(alarm.id);
     }
   }
+  return scheduledIds;
 }
 
 export async function startAlarmSoundAndVibration(alarmId: string, label: string): Promise<void> {

@@ -1,6 +1,5 @@
 import { PermissionCard, alarmPermissions, type PermissionKind } from './PermissionCard';
 import { deviceCalendarAvailable } from '@/utils/deviceCalendar';
-import { appBlockNative } from '@/utils/appBlockManager';
 import { CalendarImportSettings } from './CalendarImportSettings';
 import type { TasksRepository } from '@/database/tasksRepository';
 import { useState, type ComponentProps } from 'react';
@@ -23,12 +22,6 @@ const steps: Step[] = [
   { icon: 'alarm', title: 'Alarm',
     body: 'Set one or more times and choose a priority for each Wake Up task. Allow the access below before scheduling.',
     permissions: alarmPermissions },
-  ...(Platform.OS === 'android' ? [{
-    icon: 'cancel' as const, title: 'App Block',
-    body: appBlockNative ? 'Choose one app or a group, then set the time period. Enable Dayfule App Block under Accessibility to start blocking.'
-      : 'Try the app picker in development. Blocking requires the installed Android build.',
-    permissions: ['block' as const],
-  }] : []),
   { icon: 'bell-ring-outline', title: 'Daily Reminders',
     body: 'In Settings, turn on the 8 AM planning reminder, the 11 PM review, or both. Allow notifications first.',
     permissions: ['reminder'] },

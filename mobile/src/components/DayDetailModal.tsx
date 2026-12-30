@@ -17,17 +17,16 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { useSQLiteContext } from 'expo-sqlite';
-import { DayProgress, Task, TaskPriority } from '@/types';
+import { DayProgress, Task } from '@/types';
 import { useTheme } from '@/context/ThemeContext';
 import { TasksRepository } from '@/database/tasksRepository';
 import { TaskItem } from './TaskItem';
-import { TaskEditorModal, TaskRepeatOption } from './TaskEditorModal';
+import { TaskEditorModal } from './TaskEditorModal';
+import { saveTaskEdit, type TaskEdit } from '@/database/taskEditing';
+import { changeBreakDay } from '@/utils/wakeAlarmLifecycle';
 import { RainbowCelebration } from './RainbowCelebration';
 import {
-  addDaysToDateKey,
   formatFullDate,
-  getDateRangeWithWeekdays,
-  getTodayKey,
 } from '@/utils/dateUtils';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -40,7 +39,6 @@ interface DayDetailModalProps {
   onClose: () => void;
   onDayUpdated: () => void;
   onOpenToday: () => void;
-  archiveYears?: number[];
   currentStreak?: number;
 }
 
@@ -50,7 +48,6 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   onClose,
   onDayUpdated,
   onOpenToday,
-  archiveYears = [],
   currentStreak = 0,
 }) => {
   const { colors, button, mode } = useTheme();
@@ -136,7 +133,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
 
   const applyToggleBreakDay = async () => {
     try {
-      const nowBreak = await repo.toggleBreakDay(day.date_str);
+      const nowBreak = await changeBreakDay(repo, day.date_str);
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setIsBreakDay(nowBreak);
       if (nowBreak) {
@@ -146,7 +143,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
       }
       onDayUpdated();
     } catch (err) {
-      console.error('Toggle break day error', err);
+      Alert.alert('Could not change Break Day', err instanceof Error ? err.message : 'Try again.');
     }
   };
 
@@ -255,41 +252,9 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
   };
 
   // Add / update task
-  const handleSaveTask = async (data: {
-    title: string;
-    notes?: string;
-    priority: TaskPriority;
-    repeat?: TaskRepeatOption;
-  }) => {
+  const handleSaveTask = async (data: TaskEdit) => {
     try {
-      if (editingTask) {
-        await repo.updateTask(editingTask.id, {
-          title: data.title,
-          notes: data.notes,
-          priority: data.priority,
-        });
-      } else if (data.repeat && data.repeat !== 'single') {
-        const weekdays = data.repeat === 'weekdays' ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6];
-        const today = getTodayKey();
-        const endDate = addDaysToDateKey(day.date_str, 6);
-        const targetDates = getDateRangeWithWeekdays(day.date_str, endDate, weekdays).filter(
-          (date) => date >= today && !archiveYears.includes(Number(date.slice(0, 4)))
-        );
-        await repo.createPlanWithTasks({
-          date_strings: targetDates,
-          title: data.title,
-          notes: data.notes,
-          priority: data.priority,
-          weekdays,
-        });
-      } else {
-        await repo.createTask({
-          date_str: day.date_str,
-          title: data.title,
-          notes: data.notes,
-          priority: data.priority,
-        });
-      }
+      await saveTaskEdit(repo, day.date_str, data, editingTask?.id);
       setShowEditor(false);
       setEditingTask(null);
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
