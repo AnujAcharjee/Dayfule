@@ -149,7 +149,7 @@ function InteractiveSandboxContent() {
               </span>
             </div>
 
-            <div id="sandbox-missions" className={`${missionsOpen ? 'block' : 'hidden'} space-y-1.5 lg:block lg:space-y-2.5`}>
+            <div id="sandbox-missions" className={`${missionsOpen ? 'block' : 'hidden'} max-h-[344px] space-y-1.5 overflow-y-auto overscroll-contain pr-2 lg:block lg:max-h-[420px] lg:space-y-2.5`}>
               {missions.map((mission) => {
                 const done = mission.autoCompleted;
                 return (
@@ -168,7 +168,7 @@ function InteractiveSandboxContent() {
                       }
                     }}
                     aria-label={`${done ? 'Completed' : 'Not tried yet'}: ${mission.label}. Tap to open screen in phone.`}
-                    className={`w-full py-1 lg:min-h-[52px] lg:rounded-xl lg:border lg:border-[var(--rule)] lg:bg-[var(--surface)]/75 lg:hover:border-[var(--text)] lg:px-4 lg:py-3 flex items-center gap-2 lg:gap-3.5 text-left transition-colors lg:shadow-sm ${
+                    className={`w-full h-16 py-1 lg:h-[76px] lg:rounded-xl lg:border lg:border-[var(--rule)] lg:bg-[var(--surface)]/75 lg:hover:border-[var(--text)] lg:px-4 lg:py-3 flex items-center gap-2 lg:gap-3.5 text-left transition-colors lg:shadow-sm ${
                       done ? 'opacity-75' : ''
                     }`}
                   >
