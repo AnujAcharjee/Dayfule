@@ -105,7 +105,7 @@ function InteractiveSandboxContent() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-20">
         {/* Section Heading */}
         <div className="mb-6 sm:mb-8">
-          <h2 className="font-display text-3xl sm:text-5xl uppercase leading-[0.95]">
+          <h2 className="font-display text-3xl sm:text-5xl uppercase leading-[0.95] underline decoration-[var(--accent)] decoration-2 underline-offset-8">
             Try it for yourself.
           </h2>
         </div>

@@ -39,12 +39,12 @@ export function ArchitectureHighlights() {
     <section id="architecture" className="border-b border-[var(--rule)]">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-24 lg:py-32 space-y-8 sm:space-y-12">
         <div className="space-y-2.5 sm:space-y-3 border-b border-[var(--rule)] pb-5 sm:pb-6">
-          <div className="font-mono-date text-xs text-[var(--accent)] font-bold">
-            Offline, private &amp; safe
-          </div>
           <h2 className="font-display text-3xl sm:text-5xl lg:text-6xl uppercase leading-[0.94]">
             Your plans never leave your phone.
           </h2>
+          <p className="font-mono-date text-xs text-[var(--accent)] font-bold">
+            Offline, private &amp; safe
+          </p>
         </div>
 
         <div className="divide-y divide-[var(--rule)]">
