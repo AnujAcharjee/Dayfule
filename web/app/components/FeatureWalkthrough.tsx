@@ -1,14 +1,17 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useReducer, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { CAMPAIGN } from '../campaign';
 import { useDemo } from '../state/demoStore';
-import { DayfulePhoneApp, PhoneAppScreen } from './app-preview/DayfulePhoneApp';
+import { DayfulePhoneApp, type PhoneAppScreen } from './app-preview/DayfulePhoneApp';
+import {
+  getWalkthroughPreview, initialWalkthroughNavigation, walkthroughNavigation, type WalkthroughChapter,
+} from './walkthroughNavigation';
 
 interface ChapterDef {
-  id: string;
+  id: WalkthroughChapter;
   num: string;
   title: string;
   summary: string;
@@ -17,7 +20,7 @@ interface ChapterDef {
 
 const CHAPTERS: ChapterDef[] = [
   {
-    id: 'chapter-calendar',
+    id: 'calendar',
     num: '01 · Year view',
     title: '365 days. One view.',
     summary:
@@ -25,7 +28,7 @@ const CHAPTERS: ChapterDef[] = [
     screen: 'calendar',
   },
   {
-    id: 'chapter-today',
+    id: 'today',
     num: '02 · Today',
     title: 'Start with today.',
     summary:
@@ -33,7 +36,7 @@ const CHAPTERS: ChapterDef[] = [
     screen: 'today',
   },
   {
-    id: 'chapter-planner',
+    id: 'planner',
     num: '03 · Multi-day planner',
     title: 'Give your goal a place to go.',
     summary:
@@ -41,7 +44,7 @@ const CHAPTERS: ChapterDef[] = [
     screen: 'planner',
   },
   {
-    id: 'chapter-modes',
+    id: 'modes',
     num: '04 · Break & Exam',
     title: 'Some days, you need a day off.',
     summary:
@@ -49,7 +52,7 @@ const CHAPTERS: ChapterDef[] = [
     screen: 'day',
   },
   {
-    id: 'chapter-alarm',
+    id: 'alarm',
     num: '05 · Wake up alarm',
     title: 'Awake yet?',
     summary:
@@ -57,7 +60,7 @@ const CHAPTERS: ChapterDef[] = [
     screen: 'alarm',
   },
   {
-    id: 'chapter-widget',
+    id: 'widget',
     num: '06 · Home screen',
     title: 'Before you even open the app.',
     summary:
@@ -65,7 +68,7 @@ const CHAPTERS: ChapterDef[] = [
     screen: 'widget',
   },
   {
-    id: 'chapter-calendar-import',
+    id: 'calendar-import',
     num: '07 · Calendar import',
     title: 'Bring your calendar into Today.',
     summary:
@@ -78,9 +81,9 @@ export function FeatureWalkthrough() {
   const { state, dispatch, selectedResolution } = useDemo();
   const rootRef = useRef<HTMLElement>(null);
   const screenWrapRef = useRef<HTMLDivElement>(null);
-  const [activeChapter, setActiveChapter] = useState(0);
-  const [overrideScreen, setOverrideScreen] = useState<PhoneAppScreen | null>(null);
-  const [chapter4Date, setChapter4Date] = useState<'2027-01-12' | '2027-01-15' | '2027-01-08'>('2027-01-12');
+  const [navigation, movePreview] = useReducer(walkthroughNavigation, initialWalkthroughNavigation);
+  const activeChapter = CHAPTERS.findIndex(({ id }) => id === navigation.chapter);
+  const modeDate = navigation.modeDate;
   const [confirmChapterBreak, setConfirmChapterBreak] = useState(false);
 
   const jan8Tasks = state.tasksByDate[CAMPAIGN.demoDate] ?? [];
@@ -95,8 +98,8 @@ export function FeatureWalkthrough() {
 
     const trackChapter = (chapterEl: HTMLElement, idx: number) => {
       const activate = (chapter: number) => {
-        setActiveChapter(chapter);
-        setOverrideScreen(null);
+        movePreview({ type: 'chapter', chapter: CHAPTERS[chapter].id });
+        setConfirmChapterBreak(false);
       };
 
       ScrollTrigger.create({
@@ -168,16 +171,13 @@ export function FeatureWalkthrough() {
     );
   }, [activeChapter]);
 
-  const effectiveScreen = overrideScreen ?? CHAPTERS[activeChapter].screen;
-  const effectiveDate =
-    activeChapter === 3 && !overrideScreen
-      ? chapter4Date
-      : activeChapter === 1 && !overrideScreen
-        ? CAMPAIGN.demoDate
-        : state.selectedDate;
+  const phoneProps = {
+    ...getWalkthroughPreview(navigation, CHAPTERS[activeChapter].screen, state.selectedDate),
+    onScreenChange: (screen: PhoneAppScreen) => movePreview({ type: 'phone', screen }),
+  };
 
-  const renderChapterControls = (idx: number) => {
-    if (idx === 0) {
+  const renderChapterControls = (chapter: WalkthroughChapter) => {
+    if (chapter === 'calendar') {
       return (
         <div className="pt-3 flex flex-wrap gap-2">
           {[2026, 2027, 2028].map((yr) => (
@@ -200,7 +200,7 @@ export function FeatureWalkthrough() {
       );
     }
 
-    if (idx === 1) {
+    if (chapter === 'today') {
       const resTask = jan8Tasks.find((t) => t.isResolution);
       return (
         <div className="pt-3 space-y-3">
@@ -235,7 +235,7 @@ export function FeatureWalkthrough() {
       );
     }
 
-    if (idx === 2) {
+    if (chapter === 'planner') {
       return (
         <div className="pt-3 flex flex-wrap gap-2">
           {(
@@ -263,9 +263,9 @@ export function FeatureWalkthrough() {
       );
     }
 
-    if (idx === 3) {
-      const currentTasks = state.tasksByDate[chapter4Date] ?? [];
-      const currentMode = state.dayModes[chapter4Date] ?? 'normal';
+    if (chapter === 'modes') {
+      const currentTasks = state.tasksByDate[modeDate] ?? [];
+      const currentMode = state.dayModes[modeDate] ?? 'normal';
       return (
         <div className="pt-3 space-y-2.5">
           <div className="flex flex-wrap gap-2">
@@ -280,12 +280,12 @@ export function FeatureWalkthrough() {
                 key={dateKey}
                 type="button"
                 onClick={() => {
-                  setChapter4Date(dateKey);
+                  movePreview({ type: 'mode-date', date: dateKey });
                   setConfirmChapterBreak(false);
                 }}
-                aria-pressed={chapter4Date === dateKey}
+                aria-pressed={modeDate === dateKey}
                 className={`touch-target px-3 rounded-lg text-xs font-mono-date border shadow-sm ${
-                  chapter4Date === dateKey
+                  modeDate === dateKey
                     ? 'border-[var(--text)] bg-[var(--surface)] font-bold'
                     : 'border-[var(--rule)]'
                 }`}
@@ -306,7 +306,7 @@ export function FeatureWalkthrough() {
                     return;
                   }
                   setConfirmChapterBreak(false);
-                  dispatch({ type: 'SET_DAY_MODE', dateStr: chapter4Date, mode });
+                  dispatch({ type: 'SET_DAY_MODE', dateStr: modeDate, mode });
                 }}
                 aria-pressed={currentMode === mode}
                 className={`touch-target px-3 rounded-lg text-xs font-bold border capitalize shadow-sm ${
@@ -323,14 +323,14 @@ export function FeatureWalkthrough() {
           {confirmChapterBreak && (
             <div className="rounded-lg border border-[var(--accent)] bg-[var(--surface)] p-3 text-xs space-y-2">
               <p className="font-semibold">
-                Break Day removes {currentTasks.length} scheduled item(s) on {chapter4Date}. Continue?
+                Break Day removes {currentTasks.length} scheduled item(s) on {modeDate}. Continue?
               </p>
               <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setConfirmChapterBreak(false);
-                    dispatch({ type: 'SET_DAY_MODE', dateStr: chapter4Date, mode: 'break' });
+                    dispatch({ type: 'SET_DAY_MODE', dateStr: modeDate, mode: 'break' });
                   }}
                   className="px-3 py-1.5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold shadow-sm"
                 >
@@ -350,7 +350,7 @@ export function FeatureWalkthrough() {
       );
     }
 
-    if (idx === 4) {
+    if (chapter === 'alarm') {
       return (
         <div className="space-y-1.5 pt-2">
           <p className="text-sm text-[var(--text)]">
@@ -360,7 +360,7 @@ export function FeatureWalkthrough() {
       );
     }
 
-    if (CHAPTERS[idx].screen === 'calendar-import') {
+    if (chapter === 'calendar-import') {
       return <p className="text-xs text-[var(--muted)]">On Android, open Settings → Calendar Import.</p>;
     }
 
@@ -393,9 +393,7 @@ export function FeatureWalkthrough() {
           <div className="walkthrough-desktop-stage lg:col-span-5 lg:sticky lg:top-20 lg:h-[calc(100vh-5rem)] items-center justify-center py-6">
             <div ref={screenWrapRef}>
               <DayfulePhoneApp
-                screen={effectiveScreen}
-                dateOverride={effectiveDate}
-                onScreenChange={(next) => setOverrideScreen(next)}
+                {...phoneProps}
                 scrollable={true}
                 className="shadow-[0_28px_64px_-18px_rgba(0,0,0,0.58)]"
               />
@@ -416,9 +414,7 @@ export function FeatureWalkthrough() {
               <div className="h-[296px] sm:h-[368px] flex items-start justify-center overflow-hidden">
                 <div className="origin-top scale-[0.495] sm:scale-[0.56]">
                   <DayfulePhoneApp
-                    screen={effectiveScreen}
-                    dateOverride={effectiveDate}
-                    onScreenChange={(next) => setOverrideScreen(next)}
+                    {...phoneProps}
                     scrollable={true}
                     className="shadow-[0_20px_44px_-16px_rgba(0,0,0,0.55)]"
                   />
@@ -448,7 +444,7 @@ export function FeatureWalkthrough() {
                     <p className="text-sm text-[var(--muted)] leading-relaxed">
                       {chapter.summary}
                     </p>
-                    {renderChapterControls(idx)}
+                    {renderChapterControls(chapter.id)}
                   </article>
                 );
               })}
@@ -457,7 +453,7 @@ export function FeatureWalkthrough() {
 
           {/* Right Column: Desktop Feature Chapters */}
           <div className="walkthrough-desktop-stage flex-col lg:col-span-7 divide-y divide-[var(--rule)] lg:divide-y-0">
-            {CHAPTERS.map((chapter, idx) => (
+            {CHAPTERS.map((chapter) => (
               <article
                 key={chapter.id}
                 data-walkthrough-chapter={chapter.id}
@@ -476,7 +472,7 @@ export function FeatureWalkthrough() {
                   <p className="text-base sm:text-lg text-[var(--muted)] leading-relaxed">
                     {chapter.summary}
                   </p>
-                  {renderChapterControls(idx)}
+                  {renderChapterControls(chapter.id)}
                 </div>
               </article>
             ))}
