@@ -484,7 +484,6 @@ export function DayfuleMenu({
               {reminderSupported && <PermissionCard kind="reminder" onChange={loadSummaryMeta} />}
               {reminderSupported && alarmPermissions.map(kind => <PermissionCard key={kind} kind={kind} />)}
               {Platform.OS === 'android' && <>
-                <PermissionCard kind="block" />
                 <PermissionCard kind="calendar" />
                 {deviceCalendarAvailable && (
                   <TouchableOpacity style={[styles.secondaryBtn, button]} onPress={() => setScreen('calendar')}>

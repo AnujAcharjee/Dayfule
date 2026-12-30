@@ -24,7 +24,7 @@ import { PlanPage } from '@/components/PlanPage';
 import { TaskEditorModal, TaskRepeatOption } from '@/components/TaskEditorModal';
 import { AlarmPage } from '@/components/AlarmPage';
 import { WakeAlarmRinging } from '@/components/WakeAlarmRinging';
-import { AppBlockPage } from '@/components/AppBlockPage';
+import { FocusPage } from '@/components/FocusPage';
 import { syncTodayWidget } from '@/widgets/widgetManager';
 import { AppWalkthrough } from '@/components/AppWalkthrough';
 import { importTodayCalendar } from '@/utils/deviceCalendar';
@@ -425,8 +425,8 @@ export default function IndexScreen() {
           onSave={handleSaveStretchTask} onPlansChanged={() => void loadYearData()} />
       ) : page === 'alarm' ? (
         <AlarmPage onMenu={() => setMenuOpen(true)} repo={repo} breakDays={breakDays} onAlarmsChanged={() => void loadYearData()} />
-      ) : page === 'block' && Platform.OS === 'android' ? (
-        <AppBlockPage onMenu={() => setMenuOpen(true)} />
+      ) : page === 'focus' && Platform.OS === 'android' ? (
+        <FocusPage onMenu={() => setMenuOpen(true)} />
       ) : (
         <TodayPanel
           key={todayKey}
@@ -476,9 +476,9 @@ export default function IndexScreen() {
           ['Calendar', 'calendar-month-outline', 'calendar'],
           ['Plan', 'calendar-range', 'plan'],
           ['Alarm', 'alarm', 'alarm'],
-          ['App Block', 'cancel', 'block'],
+          ['Focus', 'target', 'focus'],
         ] as const).map(([label, icon, target]) => {
-          if (target === 'block' && Platform.OS !== 'android') return null;
+          if (target === 'focus' && Platform.OS !== 'android') return null;
           const selected = (page ?? 'today') === target;
           const onPress = target === 'today' ? handleJumpToToday : () => router.setParams({ page: target });
           const color = selected ? colors.text : colors.textSecondary;

@@ -30,11 +30,8 @@ A minimalist, 100% offline productivity and wake-up alarm mobile application bui
   - Rings offline using Android `AlarmManager.setAlarmClock` + foreground ringtone/vibration + lock-screen screen (with local notification fallback in Expo Go).
   - Check off the linked Wake Up task yourself from the day’s task list.
 - **Collapsible Side-Pull Bottom Dock**:
-  - Floating **Plan**, **Today**, and **Wake Up Alarm** shortcuts, with **App Block** beside Alarm on Android. Use the blue side toggle to collapse or expand them.
-- **Scheduled App Block (Android)**:
-  - Choose multiple apps, a date, and a start and end time. Schedule once or repeat the same window daily for seven days.
-  - Revoke any upcoming or active block from Dayfule. Schedules stay on your device and work offline.
-  - Open **App Block** beside Alarm and enable **Dayfule App Block** in Android Accessibility settings when prompted. The service detects the foreground app without reading screen content or saving usage history.
+  - Floating **Plan**, **Today**, and **Wake Up Alarm** shortcuts, with **Focus** beside Alarm on Android. Use the blue side toggle to collapse or expand them.
+- **Focus (Android)** opens Android Settings and shows how to schedule your phone’s built-in Focus mode, including the Samsung Galaxy alternative. Dayfule requires no extra permission for this guide.
 - **Offline Reminders & Year Rewind**:
   - Optional local **8:00 AM** planning reminder and **11:00 PM** daily review reminder.
   - Offline Year Rewind export/sharing and one-tap Year Archiving.

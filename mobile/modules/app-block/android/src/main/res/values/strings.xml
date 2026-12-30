@@ -1,4 +1,0 @@
-<resources>
-    <string name="dayfule_app_block_label">Dayfule App Block</string>
-    <string name="dayfule_app_block_description">Detects which app is in use and covers only selected apps during your scheduled blocks. It does not read screen content, save usage history, or send data.</string>
-</resources>
