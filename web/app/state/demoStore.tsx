@@ -49,6 +49,10 @@ export interface DemoState {
     savedPlan: boolean;
     toggledMode: boolean;
     toggledTheme: boolean;
+    pinnedTask: boolean;
+    movedTask: boolean;
+    importedEvent: boolean;
+    hidWidgetTitles: boolean;
   };
 }
 
@@ -193,6 +197,10 @@ function createInitialState(resolutionId: ResolutionId = 'read'): DemoState {
       savedPlan: false,
       toggledMode: false,
       toggledTheme: false,
+      pinnedTask: false,
+      movedTask: false,
+      importedEvent: false,
+      hidWidgetTitles: false,
     },
   };
 }
@@ -466,7 +474,11 @@ function demoReducer(state: DemoState, action: Action): DemoState {
     }
 
     case 'PIN_TASK':
-      return { ...state, focusId: action.taskId };
+      return {
+        ...state,
+        focusId: action.taskId,
+        interactions: { ...state.interactions, pinnedTask: state.interactions.pinnedTask || action.taskId !== undefined },
+      };
 
     case 'MOVE_TASK': {
       const today = CAMPAIGN.demoDate;
@@ -474,11 +486,15 @@ function demoReducer(state: DemoState, action: Action): DemoState {
       const tasks = state.tasksByDate[today] ?? [];
       const task = tasks.find(item => item.id === action.taskId);
       if (!task || task.completed || state.dayModes[tomorrow] === 'break') return state;
-      return { ...state, tasksByDate: {
-        ...state.tasksByDate,
-        [today]: tasks.filter(item => item.id !== task.id),
-        [tomorrow]: [...(state.tasksByDate[tomorrow] ?? []), task],
-      }};
+      return {
+        ...state,
+        interactions: { ...state.interactions, movedTask: true },
+        tasksByDate: {
+          ...state.tasksByDate,
+          [today]: tasks.filter(item => item.id !== task.id),
+          [tomorrow]: [...(state.tasksByDate[tomorrow] ?? []), task],
+        },
+      };
     }
 
     case 'PERMISSION':
@@ -491,7 +507,12 @@ function demoReducer(state: DemoState, action: Action): DemoState {
       const added = action.ids.filter(id => !tasks.some(task => task.id === 'calendar-' + id)).map(id => ({
         id: 'calendar-' + id, title: titles[id], priority: 'normal' as const, completed: false, isCalendarEvent: true,
       }));
-      return { ...state, calendars: action.ids, tasksByDate: { ...state.tasksByDate, [CAMPAIGN.demoDate]: [...tasks, ...added] } };
+      return {
+        ...state,
+        calendars: action.ids,
+        interactions: { ...state.interactions, importedEvent: state.interactions.importedEvent || added.length > 0 },
+        tasksByDate: { ...state.tasksByDate, [CAMPAIGN.demoDate]: [...tasks, ...added] },
+      };
     }
 
     case 'SET_WAKE_ALARMS': {
@@ -528,7 +549,11 @@ function demoReducer(state: DemoState, action: Action): DemoState {
     }
 
     case 'TOGGLE_WIDGET_PRIVACY':
-      return { ...state, widgetPrivate: !state.widgetPrivate };
+      return {
+        ...state,
+        widgetPrivate: !state.widgetPrivate,
+        interactions: { ...state.interactions, hidWidgetTitles: state.interactions.hidWidgetTitles || !state.widgetPrivate },
+      };
 
     case 'RESET_DEMO':
       return {

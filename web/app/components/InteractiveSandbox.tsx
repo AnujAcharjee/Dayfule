@@ -41,6 +41,20 @@ function InteractiveSandboxContent() {
       targetScreen: 'today',
     },
     {
+      id: 'pin-focus',
+      label: 'Pick one task to focus on',
+      hint: 'Tap the three dots on an unfinished task → Pin as focus',
+      autoCompleted: state.interactions.pinnedTask,
+      targetScreen: 'today',
+    },
+    {
+      id: 'move-task',
+      label: 'Move an unfinished task to tomorrow',
+      hint: 'Tap the three dots on a regular task → Move to tomorrow',
+      autoCompleted: state.interactions.movedTask,
+      targetScreen: 'today',
+    },
+    {
       id: 'save-plan',
       label: 'Save a multi-day schedule in Task Planner',
       hint: 'Tap Plan',
@@ -60,6 +74,20 @@ function InteractiveSandboxContent() {
       hint: 'Tap Alarm',
       autoCompleted: Object.values(state.wakeAlarms).some(alarm => alarm.taskId !== 'jan8-wake'),
       targetScreen: 'alarm',
+    },
+    {
+      id: 'import-event',
+      label: 'Bring a sample calendar event into Today',
+      hint: 'Choose a sample calendar → Save & import today',
+      autoCompleted: state.interactions.importedEvent,
+      targetScreen: 'calendar-import',
+    },
+    {
+      id: 'widget-privacy',
+      label: 'Hide task titles on the home-screen widget',
+      hint: 'Turn on Private Widget in the preview',
+      autoCompleted: state.interactions.hidWidgetTitles,
+      targetScreen: 'widget',
     },
     {
       id: 'theme',
@@ -163,7 +191,7 @@ function InteractiveSandboxContent() {
                       >
                         {mission.label}
                       </div>
-                      <div className="hidden lg:block text-xs text-[var(--muted)] mt-0.5">
+                      <div className="mt-0.5 text-[11px] text-[var(--muted)] lg:text-xs">
                         {mission.hint}
                       </div>
                     </div>
