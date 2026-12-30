@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { CAMPAIGN } from '../campaign';
 import { DemoProvider, useDemo } from '../state/demoStore';
 import { DayfulePhoneApp, PhoneAppScreen } from './app-preview/DayfulePhoneApp';
@@ -17,6 +17,7 @@ interface MissionItem {
 function InteractiveSandboxContent() {
   const { state, dispatch, selectedResolution } = useDemo();
   const [phoneScreen, setPhoneScreen] = useState<PhoneAppScreen>('today');
+  const [missionsOpen, setMissionsOpen] = useState(false);
 
   const jan8Tasks = useMemo(
     () => state.tasksByDate[CAMPAIGN.demoDate] ?? [],
@@ -97,7 +98,21 @@ function InteractiveSandboxContent() {
 
           {/* Right: Real-Action Checklist (compact xs text + tick on mobile, cards on desktop) */}
           <div className="lg:col-span-6 space-y-2 lg:space-y-4">
-            <div className="flex items-center justify-between border-b border-[var(--rule)] pb-2 lg:pb-3">
+            <button
+              type="button"
+              aria-expanded={missionsOpen}
+              aria-controls="sandbox-missions"
+              onClick={() => setMissionsOpen((open) => !open)}
+              className="touch-target flex w-full items-center gap-3 text-left lg:hidden"
+            >
+              <span className="flex-1 text-lg font-bold leading-tight">Things to try</span>
+              <span className="shrink-0 font-mono-date text-xs font-bold text-[var(--accent)]">
+                {completedTotal}/{missions.length} done
+              </span>
+              <ChevronDown size={16} aria-hidden="true" className={missionsOpen ? 'rotate-180' : undefined} />
+            </button>
+
+            <div className="hidden items-center justify-between border-b border-[var(--rule)] pb-3 lg:flex">
               <h3 className="font-display text-xl lg:text-3xl uppercase">
                 Things to try in the phone
               </h3>
@@ -106,7 +121,7 @@ function InteractiveSandboxContent() {
               </span>
             </div>
 
-            <div className="space-y-1.5 lg:space-y-2.5">
+            <div id="sandbox-missions" className={`${missionsOpen ? 'block' : 'hidden'} space-y-1.5 lg:block lg:space-y-2.5`}>
               {missions.map((mission) => {
                 const done = mission.autoCompleted;
                 return (
