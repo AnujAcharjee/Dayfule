@@ -8,7 +8,8 @@ import androidx.core.content.ContextCompat
 class WakeAlarmReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent?) {
     if (!WakeAlarmScheduler.hasAlarmAccess(context)) return
-    val alarmId = intent?.getStringExtra(WakeAlarmService.EXTRA_ALARM_ID) ?: "wake-alarm"
+    val alarmId = intent?.getStringExtra(WakeAlarmService.EXTRA_ALARM_ID) ?: return
+    if (WakeAlarmStorage.getScheduledAlarms(context).none { it.alarmId == alarmId }) return
     val label = intent?.getStringExtra(WakeAlarmService.EXTRA_ALARM_LABEL) ?: "Wake Up Alarm"
 
     val serviceIntent = Intent(context, WakeAlarmService::class.java).apply {

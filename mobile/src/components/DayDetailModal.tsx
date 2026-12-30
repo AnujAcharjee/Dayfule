@@ -23,6 +23,7 @@ import { TasksRepository } from '@/database/tasksRepository';
 import { TaskItem } from './TaskItem';
 import { TaskEditorModal } from './TaskEditorModal';
 import { saveTaskEdit, type TaskEdit } from '@/database/taskEditing';
+import { changeBreakDay } from '@/utils/wakeAlarmLifecycle';
 import { RainbowCelebration } from './RainbowCelebration';
 import {
   formatFullDate,
@@ -132,7 +133,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
 
   const applyToggleBreakDay = async () => {
     try {
-      const nowBreak = await repo.toggleBreakDay(day.date_str);
+      const nowBreak = await changeBreakDay(repo, day.date_str);
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setIsBreakDay(nowBreak);
       if (nowBreak) {
@@ -142,7 +143,7 @@ export const DayDetailModal: React.FC<DayDetailModalProps> = ({
       }
       onDayUpdated();
     } catch (err) {
-      console.error('Toggle break day error', err);
+      Alert.alert('Could not change Break Day', err instanceof Error ? err.message : 'Try again.');
     }
   };
 

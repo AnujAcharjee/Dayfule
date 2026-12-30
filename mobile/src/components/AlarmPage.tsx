@@ -21,11 +21,9 @@ import {
   areAlarmNotificationsEnabled,
   canScheduleExactAlarms,
   canUseFullScreenAlarms,
-  cancelSystemAlarm,
   isNativeWakeAlarmAvailable,
-  alarmAccessGranted,
-  reconcileSystemAlarms,
 } from '@/utils/wakeAlarmManager';
+import { removeWakeAlarm, saveWakeAlarmBatch } from '@/utils/wakeAlarmLifecycle';
 
 interface AlarmPageProps {
   onMenu: () => void;
@@ -193,15 +191,13 @@ export const AlarmPage: React.FC<AlarmPageProps> = ({
     }
     setSaving(true);
     try {
-      if (!await alarmAccessGranted().catch(() => false)) {
+      const result = await saveWakeAlarmBatch(repo, targetDates, timeHm, priority);
+      if (!result) {
         await loadData();
         setMessage({ text: 'Allow the required access above before setting an alarm.', isError: true });
         return;
       }
-      const result = await repo.scheduleWakeAlarms(targetDates, timeHm, priority);
-      const allAlarms = await repo.getWakeAlarms(todayKey);
-      setAlarms(allAlarms);
-      await reconcileSystemAlarms(allAlarms);
+      setAlarms(result.upcoming);
       onAlarmsChanged();
 
       if (result.alarms.length === 0) {
@@ -210,6 +206,11 @@ export const AlarmPage: React.FC<AlarmPageProps> = ({
             result.skippedBreakDays.length > 0
               ? 'All selected days are Break Days.'
               : 'No valid future days could be scheduled.',
+          isError: true,
+        });
+      } else if (result.scheduledCount < result.alarms.length) {
+        setMessage({
+          text: `This phone scheduled ${result.scheduledCount} of ${result.alarms.length} new alarms. The remaining times are saved. Reopen Dayfule to retry them.`,
           isError: true,
         });
       } else {
@@ -235,11 +236,12 @@ export const AlarmPage: React.FC<AlarmPageProps> = ({
   };
 
   const handleCancelAlarm = async (alarm: WakeAlarm) => {
-    await cancelSystemAlarm(alarm.id);
-    await repo.cancelWakeAlarm(alarm.id);
-    const allAlarms = await repo.getWakeAlarms(todayKey);
-    setAlarms(allAlarms);
-    onAlarmsChanged();
+    try {
+      setAlarms(await removeWakeAlarm(repo, alarm.id));
+      onAlarmsChanged();
+    } catch (err) {
+      Alert.alert('Could not remove alarm', err instanceof Error ? err.message : 'Try again.');
+    }
   };
 
   const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;

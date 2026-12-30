@@ -32,16 +32,11 @@ import { importTodayCalendar } from '@/utils/deviceCalendar';
 import { DayfuleMenu } from '@/components/DayfuleMenu';
 import { listenForDailyReview, reconcileReminder, reminderSupported, reminderAccessGranted } from '@/utils/dailyReminder';
 import {
-  consumePendingNativeStop,
-  getActiveNativeRingingAlarm,
   isNativeWakeAlarmAvailable,
   listenForNativeAlarmEvents,
   listenForWakeAlarmNotifications,
-  alarmAccessGranted,
-  reconcileSystemAlarms,
-  startAlarmSoundAndVibration,
-  stopAlarmSoundAndVibration,
 } from '@/utils/wakeAlarmManager';
+import { finishWakeAlarm, refreshWakeAlarmState, startScheduledWakeAlarm } from '@/utils/wakeAlarmLifecycle';
 import {
   computeAlarmTriggerMillis,
   generateYearDays,
@@ -153,25 +148,16 @@ export default function IndexScreen() {
     };
   }, [repo, loadYearData]);
 
-  const openAlarmRinging = useCallback(async (alarm: WakeAlarm) => {
-    if (!await alarmAccessGranted().catch(() => false)) return;
-    void startAlarmSoundAndVibration(alarm.id, `Wake Up · ${alarm.time_hm}`);
-    setRingingAlarm(alarm);
-  }, []);
+  const openAlarmRinging = useCallback(async (alarmId: string) => {
+    const alarm = await startScheduledWakeAlarm(repo, alarmId);
+    if (alarm) setRingingAlarm(alarm);
+  }, [repo]);
 
   const syncWakeAlarms = useCallback(async () => {
     try {
-      const pendingNative = await consumePendingNativeStop();
-      if (pendingNative) await repo.dismissWakeAlarm(pendingNative.alarmId);
-      const activeRing = await getActiveNativeRingingAlarm();
-      if (activeRing) {
-        setRingingAlarm(await repo.getWakeAlarmById(activeRing.alarmId));
-      } else if (pendingNative) {
-        setRingingAlarm((current) => current?.id === pendingNative.alarmId ? null : current);
-      }
-
-      const upcoming = await repo.getWakeAlarms(getTodayKey());
-      await reconcileSystemAlarms(upcoming);
+      const { activeAlarm, stoppedId } = await refreshWakeAlarmState(repo);
+      if (activeAlarm) setRingingAlarm(activeAlarm);
+      else if (stoppedId) setRingingAlarm(current => current?.id === stoppedId ? null : current);
     } catch (err) {
       console.warn('Wake alarm sync error', err);
     }
@@ -193,12 +179,7 @@ export default function IndexScreen() {
     const foreground = AppState.addEventListener('change', (state) => { if (state === 'active') refresh(); });
     const stop = reminderSupported ? listenForDailyReview(setPendingDate) : undefined;
     const stopWakeListener = reminderSupported
-      ? listenForWakeAlarmNotifications(async (alarmId) => {
-          const alarm = await repo.getWakeAlarmById(alarmId);
-          if (alarm && alarm.status === 'scheduled') {
-            void openAlarmRinging(alarm);
-          }
-        })
+      ? listenForWakeAlarmNotifications(openAlarmRinging)
       : undefined;
     const stopNativeEvents = listenForNativeAlarmEvents(
       async (alarmId) => {
@@ -208,8 +189,7 @@ export default function IndexScreen() {
         }
       },
       async (alarmId) => {
-        await consumePendingNativeStop();
-        await repo.dismissWakeAlarm(alarmId);
+        await finishWakeAlarm(repo, alarmId, 'native');
         setRingingAlarm((current) => current?.id === alarmId ? null : current);
       }
     );
@@ -235,10 +215,10 @@ export default function IndexScreen() {
         const delay = computeAlarmTriggerMillis(alarm.date_str, alarm.time_hm) - Date.now();
         if (delay > 0) {
           timers.push(setTimeout(() => {
-            if (!cancelled) void openAlarmRinging(alarm);
+            if (!cancelled) void openAlarmRinging(alarm.id);
           }, delay));
         } else if (delay > -10 * 60 * 1000) {
-          void openAlarmRinging(alarm);
+          void openAlarmRinging(alarm.id);
         }
       }
     };
@@ -475,8 +455,7 @@ export default function IndexScreen() {
         alarm={ringingAlarm}
         onStop={async () => {
           if (!ringingAlarm) return;
-          await stopAlarmSoundAndVibration();
-          await repo.dismissWakeAlarm(ringingAlarm.id);
+          await finishWakeAlarm(repo, ringingAlarm.id, 'app');
           setRingingAlarm((current) => current?.id === ringingAlarm.id ? null : current);
         }}
       />

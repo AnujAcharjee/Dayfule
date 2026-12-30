@@ -107,6 +107,10 @@ class WakeAlarmModule : Module() {
       true
     }
 
+    AsyncFunction("getScheduledAlarmIds") {
+      WakeAlarmStorage.getScheduledAlarms(context).map { it.alarmId }
+    }
+
     AsyncFunction("startInAppRing") { alarmId: String, label: String ->
       val serviceIntent = Intent(context, WakeAlarmService::class.java).apply {
         action = WakeAlarmService.ACTION_TRIGGER_ALARM
