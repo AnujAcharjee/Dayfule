@@ -1,4 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
+import { Platform } from 'react-native';
+import { eligiblePlanDates } from './taskEditing';
 import { Task, YearArchive, TaskPriority, TaskPlan, PlanSummary, WakeAlarm } from '@/types';
 import { addDaysToDateKey, computeAlarmTriggerMillis, formatDateKey, getTodayKey, parseDateKey } from '@/utils/dateUtils';
 
@@ -502,14 +504,6 @@ export class TasksRepository {
     const candidateDates = [...new Set(params.date_strings)].sort();
     candidateDates.forEach(validateDate);
 
-    // Exclude any dates marked as Break Days
-    const breakRows = await this.db.getAllAsync<{ date_str: string }>(`SELECT date_str FROM break_days`);
-    const breakSet = new Set(breakRows.map((r) => r.date_str));
-    const dates = candidateDates.filter((d) => !breakSet.has(d));
-    if (dates.length === 0) {
-      throw new Error('Select at least 1 editable non-break day.');
-    }
-
     const weekdays = (params.weekdays && params.weekdays.length > 0
       ? [...new Set(params.weekdays)]
       : [0, 1, 2, 3, 4, 5, 6]
@@ -517,13 +511,23 @@ export class TasksRepository {
 
     const planId = `plan-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
     const now = new Date().toISOString();
-    const startDate = dates[0];
-    const endDate = dates[dates.length - 1];
     const weekdaysMask = weekdays.join(',');
     let count = 0;
-
-    await this.db.withTransactionAsync(async () => {
-      await this.db.runAsync(
+    const writePlan = async (db: SQLiteDatabase) => {
+      const [breakRows, archiveRows] = await Promise.all([
+        db.getAllAsync<{ date_str: string }>('SELECT date_str FROM break_days'),
+        db.getAllAsync<{ year: number }>('SELECT year FROM year_archives'),
+      ]);
+      const dates = eligiblePlanDates(
+        candidateDates,
+        getTodayKey(),
+        new Set(archiveRows.map(row => row.year)),
+        new Set(breakRows.map(row => row.date_str)),
+      );
+      if (!dates.length) throw new Error('Select at least 1 upcoming editable day.');
+      const startDate = dates[0];
+      const endDate = dates[dates.length - 1];
+      await db.runAsync(
         `INSERT INTO task_plans (id, title, notes, priority, start_date, end_date, weekdays_mask, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
         [planId, title, notes, priority, startDate, endDate, weekdaysMask, now]
@@ -531,14 +535,20 @@ export class TasksRepository {
 
       for (const dateStr of dates) {
         const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-        await this.db.runAsync(
+        await db.runAsync(
           `INSERT INTO tasks (id, date_str, title, completed, completed_at, priority, notes, plan_id, created_at, updated_at)
            VALUES (?, ?, ?, 0, NULL, ?, ?, ?, ?, ?)`,
           [id, dateStr, title, priority, notes, planId, now, now]
         );
         count++;
       }
-    });
+    };
+
+    if (Platform.OS === 'web') {
+      await this.db.withTransactionAsync(() => writePlan(this.db));
+    } else {
+      await this.db.withExclusiveTransactionAsync(writePlan);
+    }
 
     return { planId, count };
   }

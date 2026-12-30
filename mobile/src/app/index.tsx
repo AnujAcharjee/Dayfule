@@ -21,7 +21,8 @@ import { YearHeader } from '@/components/YearHeader';
 import { YearGrid } from '@/components/YearGrid';
 import { DayDetailModal } from '@/components/DayDetailModal';
 import { PlanPage } from '@/components/PlanPage';
-import { TaskEditorModal, TaskRepeatOption } from '@/components/TaskEditorModal';
+import { TaskEditorModal } from '@/components/TaskEditorModal';
+import { saveTaskEdit, type TaskEdit } from '@/database/taskEditing';
 import { AlarmPage } from '@/components/AlarmPage';
 import { WakeAlarmRinging } from '@/components/WakeAlarmRinging';
 import { FocusPage } from '@/components/FocusPage';
@@ -42,11 +43,9 @@ import {
   stopAlarmSoundAndVibration,
 } from '@/utils/wakeAlarmManager';
 import {
-  addDaysToDateKey,
   computeAlarmTriggerMillis,
   generateYearDays,
   calculateYearStats,
-  getDateRangeWithWeekdays,
   getTodayKey,
 } from '@/utils/dateUtils';
 
@@ -349,43 +348,16 @@ export default function IndexScreen() {
     priority: TaskPriority;
     weekdays: number[];
   }) => {
-    await repo.createPlanWithTasks(data);
+    const { count } = await repo.createPlanWithTasks(data);
     await loadYearData();
+    return count;
   };
 
   // Quick-add task (or 1-week plan) directly for Today
-  const handleQuickAddTodaySave = async (data: {
-    title: string;
-    notes?: string;
-    priority: TaskPriority;
-    repeat?: TaskRepeatOption;
-  }) => {
+  const handleQuickAddTodaySave = async (data: TaskEdit) => {
     try {
-      const today = getTodayKey();
-      if (editingToday) {
-        await repo.updateTask(editingToday.id, { ...data, notes: data.notes ?? null });
-        setEditingToday(undefined);
-      } else if (data.repeat && data.repeat !== 'single') {
-        const weekdays = data.repeat === 'weekdays' ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6];
-        const endDate = addDaysToDateKey(today, 6);
-        const targetDates = getDateRangeWithWeekdays(today, endDate, weekdays).filter(
-          (date) => date >= today && !archiveYears.includes(Number(date.slice(0, 4)))
-        );
-        await repo.createPlanWithTasks({
-          date_strings: targetDates,
-          title: data.title,
-          notes: data.notes,
-          priority: data.priority,
-          weekdays,
-        });
-      } else {
-        await repo.createTask({
-          date_str: today,
-          title: data.title,
-          notes: data.notes,
-          priority: data.priority,
-        });
-      }
+      await saveTaskEdit(repo, getTodayKey(), data, editingToday?.id);
+      setEditingToday(undefined);
       setQuickAddTodayVisible(false);
       await loadYearData();
     } catch (err) {
@@ -487,7 +459,6 @@ export default function IndexScreen() {
         }}
         onDayUpdated={handleDayUpdated}
         onOpenToday={handleJumpToToday}
-        archiveYears={archiveYears}
         currentStreak={stats.currentStreak}
       />
 

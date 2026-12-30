@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Task, TaskPriority } from '@/types';
+import type { TaskEdit, TaskRepeatOption } from '@/database/taskEditing';
 import { useTheme } from '@/context/ThemeContext';
 import { formatDateShort } from '@/utils/dateUtils';
 import { PrioritySelector } from './PrioritySelector';
@@ -27,18 +28,11 @@ if (
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
-export type TaskRepeatOption = 'single' | 'week' | 'weekdays';
-
 interface TaskEditorModalProps {
   visible: boolean;
   dateStr: string;
   initialTask?: Task | null;
-  onSave: (data: {
-    title: string;
-    notes?: string;
-    priority: TaskPriority;
-    repeat?: TaskRepeatOption;
-  }) => void;
+  onSave: (data: TaskEdit) => void;
   onClose: () => void;
 }
 
