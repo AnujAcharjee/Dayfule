@@ -1,5 +1,6 @@
 import { PermissionCard } from './PermissionCard';
 import { MenuButton } from './MenuButton';
+import { PageInfo, PageTitle } from './PageTitle';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Alert,
@@ -62,7 +63,7 @@ export const AlarmPage: React.FC<AlarmPageProps> = ({
   const [minute, setMinute] = useState(30);
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const [alarms, setAlarms] = useState<WakeAlarm[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [exactAllowed, setExactAllowed] = useState(false);
@@ -251,39 +252,17 @@ export const AlarmPage: React.FC<AlarmPageProps> = ({
     <View style={[styles.page, { backgroundColor: colors.background }]}>
           <View style={styles.header}>
             <View style={styles.titleBlock}>
-              <View style={styles.titleRow}>
-                <Text style={[styles.title, { color: colors.text }]}>Alarm</Text>
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel="How Wake Up Alarm works"
-                  accessibilityState={{ expanded: showInfo }}
-                  hitSlop={6}
-                  onPress={() => setShowInfo((shown) => !shown)}
-                  style={styles.infoButton}
-                >
-                  <MaterialCommunityIcons
-                    name={showInfo ? 'information' : 'information-outline'}
-                    size={17}
-                    color={colors.textSecondary}
-                  />
-                </TouchableOpacity>
-              </View>
+              <PageTitle title="Alarm" expanded={showInfo} onToggle={() => setShowInfo(open => !open)} />
               <Text style={{ color: colors.textSecondary, marginTop: 4 }}>
                 {nextAlarm
                   ? 'Next · ' + (nextAlarm.date_str === todayKey ? 'Today' : formatDateShort(nextAlarm.date_str)) + ' · ' + formatTimeHmLabel(nextAlarm.time_hm)
                   : 'No upcoming alarms'}
               </Text>
             </View>
-            <MenuButton onPress={onMenu} />
+            <MenuButton onPress={onMenu} missingPermission={!loading && (!notifAllowed || (isNative && (!exactAllowed || !fullScreenAllowed)))} />
           </View>
 
-          {showInfo && (
-            <View style={[styles.infoRow, { backgroundColor: colors.card, borderColor: colors.surfaceBorder }]}>
-              <Text accessibilityLiveRegion="polite" style={[styles.infoText, { color: colors.textSecondary }]}>
-                Set a morning alarm to add a Wake Up task for that day. Choose a different time for each alarm. Choose another time if an alarm already exists.
-              </Text>
-            </View>
-          )}
+          {showInfo && <View style={styles.infoPanel}><PageInfo description="Set a morning alarm and add a Wake Up task for that day. Choose a different time for each alarm." /></View>}
 
           <ScrollView
             showsVerticalScrollIndicator={false}
@@ -620,34 +599,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingRight: 12,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: '700',
-    letterSpacing: -0.3,
-    flexShrink: 1,
-  },
-  infoButton: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  infoRow: {
-    borderWidth: 1,
-    borderRadius: 8,
-    marginBottom: 12,
-    paddingHorizontal: 9,
-    paddingVertical: 7,
-  },
-  infoText: {
-    fontSize: 11,
-    lineHeight: 15,
-  },
+  infoPanel: { marginBottom: 12 },
   scrollContent: {
     paddingBottom: 12,
     gap: 12,

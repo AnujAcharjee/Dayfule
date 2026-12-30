@@ -1,4 +1,5 @@
 import { MenuButton } from './MenuButton';
+import { PageInfo, PageTitle } from './PageTitle';
 import { RAINBOW_STOPS } from '@/utils/colors';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -18,6 +19,7 @@ interface Props {
   frozen: boolean;
   rest: boolean;
   revision: object;
+  calendarPermissionMissing: boolean;
   onChanged: () => Promise<void>;
   onAdd: () => void;
   onEdit: (task: Task) => void;
@@ -43,7 +45,8 @@ function canMove(task: Task) {
   return !task.completed && !task.plan_id && !task.is_calendar_import && !task.is_alarm_task && task.title !== 'Exam';
 }
 
-export function TodayPanel({ repo, date, frozen, rest, revision, onChanged, onAdd, onEdit, onMenu }: Props) {
+export function TodayPanel({ repo, date, frozen, rest, revision, calendarPermissionMissing, onChanged, onAdd, onEdit, onMenu }: Props) {
+  const [showInfo, setShowInfo] = useState(false);
   const { colors, button, mode } = useTheme();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -185,10 +188,11 @@ export function TodayPanel({ repo, date, frozen, rest, revision, onChanged, onAd
     <ScrollView style={styles.grow} contentContainerStyle={styles.content}>
       <View style={styles.row}>
         <View style={styles.grow}>
-          <Text style={[styles.heading, primary]}>Today</Text>
+          <PageTitle title="Today" expanded={showInfo} onToggle={() => setShowInfo(open => !open)} size={30} />
         </View>
-        <MenuButton onPress={onMenu} />
+        <MenuButton onPress={onMenu} missingPermission={calendarPermissionMissing} />
       </View>
+      {showInfo && <PageInfo description="See today’s tasks and upcoming alarms. Pick what to focus on and review unfinished tasks from yesterday." />}
       {__DEV__ && <Pressable style={styles.button} onPress={() => setSamples(preview ? undefined : sampleTasks(date))}>
         <Text style={{ color: colors.textSecondary }}>{preview ? 'Dev preview · Show real tasks' : 'Dev · Show sample tasks'}</Text>
       </Pressable>}
@@ -279,7 +283,6 @@ const styles = StyleSheet.create({
   content: { padding: 18, gap: 16 },
   grow: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48 },
-  heading: { fontSize: 30, fontWeight: '700' },
   dateHeading: { fontSize: 14, fontWeight: '400' },
   count: { fontSize: 17, fontWeight: '700' },
   progress: { alignItems: 'center', justifyContent: 'center' },

@@ -28,9 +28,9 @@ import { WakeAlarmRinging } from '@/components/WakeAlarmRinging';
 import { FocusPage } from '@/components/FocusPage';
 import { syncTodayWidget } from '@/widgets/widgetManager';
 import { AppWalkthrough } from '@/components/AppWalkthrough';
-import { importTodayCalendar } from '@/utils/deviceCalendar';
+import { calendarPermissionGranted, decodeCalendarSelection, deviceCalendarAvailable, importTodayCalendar } from '@/utils/deviceCalendar';
 import { DayfuleMenu } from '@/components/DayfuleMenu';
-import { listenForDailyReview, reconcileReminder, reminderSupported, reminderAccessGranted } from '@/utils/dailyReminder';
+import { listenForDailyReview, reconcileReminder, reminderSupported } from '@/utils/dailyReminder';
 import {
   isNativeWakeAlarmAvailable,
   listenForNativeAlarmEvents,
@@ -64,7 +64,7 @@ export default function IndexScreen() {
   const [pendingDate, setPendingDate] = useState<string | null>(null);
   const [archived, setArchived] = useState(false);
   const [archiveYears, setArchiveYears] = useState<number[]>([]);
-  const [reminderEnabled, setReminderEnabled] = useState(false);
+  const [calendarPermissionMissing, setCalendarPermissionMissing] = useState(false);
 
   // Selected day for modal
   const [selectedDay, setSelectedDay] = useState<DayProgress | null>(null);
@@ -86,20 +86,22 @@ export default function IndexScreen() {
   const loadYearData = useCallback(async () => {
     setLoading(true);
     try {
-      const [aggs, breaks, exams, archives, eveningSetting, morningSetting] = await Promise.all([
+      const [aggs, breaks, exams, archives, calendarSelection] = await Promise.all([
         repo.getYearAggregations(selectedYear),
         repo.getYearBreakDays(selectedYear),
         repo.getYearExamDays(selectedYear),
         repo.getArchivedYears(),
-        repo.getSetting('dailyReminder'),
-        repo.getSetting('dailyMorningReminder'),
+        deviceCalendarAvailable ? repo.getSetting('calendarImport') : undefined,
       ]);
       setAggregations(aggs);
       setBreakDays(breaks);
       setExamDays(exams);
       setArchived(archives.some(({ year }) => year === selectedYear));
       setArchiveYears(archives.map(({ year }) => year));
-      setReminderEnabled((eveningSetting === 'on' || morningSetting === 'on') && await reminderAccessGranted().catch(() => false));
+      setCalendarPermissionMissing(
+        deviceCalendarAvailable && decodeCalendarSelection(calendarSelection).length > 0
+          && await calendarPermissionGranted().catch(() => undefined) === false
+      );
       await refreshTodayWidget();
     } catch (err) {
       console.error('Failed to load year data', err);
@@ -355,7 +357,7 @@ export default function IndexScreen() {
           onPrevYear={() => setSelectedYear(y => y - 1)}
           onNextYear={() => setSelectedYear(y => y + 1)}
           archived={archived}
-          reminderEnabled={reminderEnabled}
+          calendarPermissionMissing={calendarPermissionMissing}
         />
       ) : page === 'plan' ? (
         <PlanPage onMenu={() => setMenuOpen(true)} repo={repo} archiveYears={archiveYears} breakDays={breakDays}
@@ -372,6 +374,7 @@ export default function IndexScreen() {
           rest={!!todayDay?.isBreakDay}
           frozen={archived || !!todayDay?.isBreakDay}
           revision={aggregations}
+          calendarPermissionMissing={calendarPermissionMissing}
           onChanged={handleDayUpdated}
           onAdd={() => setQuickAddTodayVisible(true)}
           onEdit={task => { setEditingToday(task); setQuickAddTodayVisible(true); }}

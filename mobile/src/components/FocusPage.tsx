@@ -4,6 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { startActivityAsync } from 'expo-intent-launcher';
 import { useTheme } from '@/context/ThemeContext';
 import { MenuButton } from './MenuButton';
+import { PageInfo, PageTitle } from './PageTitle';
 
 const guides = [
   {
@@ -25,6 +26,7 @@ const guides = [
 ];
 
 export function FocusPage({ onMenu }: { onMenu: () => void }) {
+  const [showInfo, setShowInfo] = useState(false);
   const { colors, button } = useTheme();
   const [message, setMessage] = useState('');
   const [guideOpen, setGuideOpen] = useState(false);
@@ -52,9 +54,10 @@ export function FocusPage({ onMenu }: { onMenu: () => void }) {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Focus</Text>
+        <PageTitle title="Focus" expanded={showInfo} onToggle={() => setShowInfo(open => !open)} size={30} />
         <MenuButton onPress={onMenu} />
       </View>
+      {showInfo && <PageInfo description="Use your phone’s Focus mode to pause distracting apps. Open the setup guide for scheduling steps." />}
       <Text style={[styles.copy, { color: colors.textSecondary }]}>
         This is a guide to your phone’s built-in Focus mode. Your phone pauses the apps you choose and manages the schedule. Dayfule needs no extra permissions.
       </Text>
@@ -88,7 +91,6 @@ export function FocusPage({ onMenu }: { onMenu: () => void }) {
 const styles = StyleSheet.create({
   content: { padding: 18, gap: 16, paddingBottom: 28 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontSize: 30, fontWeight: '700' },
   sectionTitle: { fontSize: 17, fontWeight: '700' },
   copy: { fontSize: 15, lineHeight: 22 },
   card: { borderRadius: 16, borderWidth: 1, padding: 14, gap: 8 },

@@ -1,5 +1,6 @@
 import { MenuButton } from './MenuButton';
-import React from 'react';
+import { PageInfo, PageTitle } from './PageTitle';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { YearStats } from '@/types';
@@ -13,7 +14,7 @@ interface YearHeaderProps {
   onPrevYear: () => void;
   onNextYear: () => void;
   archived?: boolean;
-  reminderEnabled?: boolean;
+  calendarPermissionMissing?: boolean;
 
 }
 
@@ -24,8 +25,9 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
   onPrevYear,
   onNextYear,
   archived = false,
-  reminderEnabled = false,
+  calendarPermissionMissing = false,
 }) => {
+  const [showInfo, setShowInfo] = useState(false);
   const { colors } = useTheme();
 
   const currentActualYear = new Date().getFullYear();
@@ -47,7 +49,7 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
       {/* Calendar controls row */}
       <View style={styles.topRow}>
         <View style={styles.heading}>
-          <Text style={{ color: colors.text, fontSize: 26, fontWeight: '700' }}>Calendar</Text>
+          <PageTitle title="Calendar" expanded={showInfo} onToggle={() => setShowInfo(open => !open)} />
           {archived && (
             <View style={[styles.archiveBadge, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
               <MaterialCommunityIcons name="archive-outline" size={11} color={colors.textSecondary} />
@@ -56,9 +58,10 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
           )}
         </View>
 
-        <MenuButton onPress={onOpenMenu} reminderEnabled={reminderEnabled} />
+        <MenuButton onPress={onOpenMenu} missingPermission={calendarPermissionMissing} />
       </View>
 
+      {showInfo && <PageInfo description="See your year at a glance. Tap a date to view tasks or mark it as a Break Day or Exam Day." />}
       {/* Year Selector & Elapsed Bar */}
       <View style={styles.yearRow}>
         <TouchableOpacity

@@ -1,4 +1,5 @@
 import { MenuButton } from './MenuButton';
+import { PageInfo, PageTitle } from './PageTitle';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
@@ -67,6 +68,7 @@ export const PlanPage: React.FC<PlanPageProps> = ({
   onSave,
   onPlansChanged,
 }) => {
+  const [showInfo, setShowInfo] = useState(false);
   const { colors, button } = useTheme();
 
   const todayKey = getTodayKey();
@@ -284,9 +286,10 @@ export const PlanPage: React.FC<PlanPageProps> = ({
       >
         <View style={[styles.page, { backgroundColor: colors.background }]}>
           <View style={styles.header}>
-            <Text accessibilityRole="header" style={[styles.headerTitle, { color: colors.text }]}>Plan</Text>
+            <PageTitle title="Plan" expanded={showInfo} onToggle={() => setShowInfo(open => !open)} />
             <MenuButton onPress={onMenu} />
           </View>
+          {showInfo && <View style={styles.infoPanel}><PageInfo description="Schedule a task across several dates. Use Manage to review progress or remove upcoming tasks from a plan." /></View>}
           {/* Soft Segmented Tabs */}
           <View style={[styles.tabBar, { backgroundColor: colors.card, borderColor: colors.cardBorder }]}>
             <TouchableOpacity
@@ -640,11 +643,7 @@ const styles = StyleSheet.create({
   overlay: { flex: 1 },
   page: { flex: 1, paddingHorizontal: 18, paddingTop: 12 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  headerTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-  },
+  infoPanel: { marginBottom: 12 },
   tabBar: {
     flexDirection: 'row',
     borderRadius: 11,
