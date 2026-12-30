@@ -109,7 +109,7 @@ function InteractiveSandboxContent() {
             Try it for yourself.
           </h2>
           <p className="text-sm sm:text-base text-[var(--muted)] mt-1.5 sm:mt-2">
-            Try these actions directly inside the phone. Completed steps check off automatically.
+            Try these actions directly inside the phone.
           </p>
         </div>
 
