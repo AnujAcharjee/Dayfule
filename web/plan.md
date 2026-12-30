@@ -58,7 +58,7 @@ In Dayfule, schedule “Read 10 pages” for two weeks in Plan. Each day gets it
 
 **Next action**
 
-Use **Try it in Dayfule** to open the interactive demo. Keep **Download for Android** beside it. Follow with the existing offline privacy message. Let the feature walkthrough introduce alarms and App Block.
+Use **Try it in Dayfule** to open the interactive demo. Keep **Download for Android** beside it. Follow with the existing offline privacy message. Let the feature walkthrough introduce wake-up alarms.
 
 ## Continuity checks for implementation
 

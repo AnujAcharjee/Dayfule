@@ -26,12 +26,6 @@ export interface DemoTask {
   isCalendarEvent?: boolean;
 }
 
-export interface DemoBlock {
-  start: string;
-  end: string;
-  apps: string[];
-}
-
 export function orderedTasks(tasks: DemoTask[]) {
   const rank = { high: 0, normal: 1, low: 2 };
   return [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed) || rank[a.priority] - rank[b.priority]);
@@ -45,7 +39,6 @@ export interface DemoState {
   plannerPreset: PlannerPreset;
   widgetPrivate: boolean;
   wakeAlarms: Record<string, { time: string; taskId: string; priority: TaskPriority }>;
-  blocks: DemoBlock[];
   focusId?: string;
   permissions: Record<string, boolean>;
   calendars: string[];
@@ -54,7 +47,6 @@ export interface DemoState {
   interactions: {
     addedTask: boolean;
     savedPlan: boolean;
-    savedBlock: boolean;
     toggledMode: boolean;
     toggledTheme: boolean;
   };
@@ -82,7 +74,6 @@ type Action =
   | { type: 'SET_WAKE_ALARMS'; dates: string[]; time: string; timeLabel: string; priority: TaskPriority }
   | { type: 'PERMISSION'; key: string }
   | { type: 'IMPORT_CALENDARS'; ids: string[] }
-  | { type: 'SET_BLOCKS'; blocks: DemoBlock[] }
   | { type: 'PIN_TASK'; taskId?: string }
   | { type: 'MOVE_TASK'; taskId: string }
   | { type: 'CANCEL_WAKE_ALARM'; key: string }
@@ -192,19 +183,14 @@ function createInitialState(resolutionId: ResolutionId = 'read'): DemoState {
     demoTheme: 'dark',
     plannerPreset: '7d',
     widgetPrivate: false,
-    permissions: { notifications: true, exact: true, screen: true, block: true, calendar: true },
+    permissions: { notifications: true, exact: true, screen: true, calendar: true },
     calendars: [],
     wakeAlarms: { [CAMPAIGN.demoDate + 'T06:30']: { time: '06:30', taskId: 'jan8-wake', priority: 'high' } },
-    blocks: [
-      { start: '2027-01-08T14:00', end: '2027-01-08T16:00', apps: ['Instagram', 'YouTube'] },
-      { start: '2027-01-08T19:00', end: '2027-01-08T21:00', apps: ['Reddit'] },
-    ],
     dayModes: buildInitialDayModes(),
     tasksByDate: buildSeededTasks(resolutionId),
     interactions: {
       addedTask: false,
       savedPlan: false,
-      savedBlock: false,
       toggledMode: false,
       toggledTheme: false,
     },
@@ -507,17 +493,6 @@ function demoReducer(state: DemoState, action: Action): DemoState {
       }));
       return { ...state, calendars: action.ids, tasksByDate: { ...state.tasksByDate, [CAMPAIGN.demoDate]: [...tasks, ...added] } };
     }
-
-    case 'SET_BLOCKS':
-      if (!state.permissions.block) return state;
-      return {
-        ...state,
-        blocks: action.blocks,
-        interactions: {
-          ...state.interactions,
-          savedBlock: state.interactions.savedBlock || action.blocks.length > state.blocks.length,
-        },
-      };
 
     case 'SET_WAKE_ALARMS': {
       if (!state.permissions.notifications || !state.permissions.exact || !state.permissions.screen) return state;

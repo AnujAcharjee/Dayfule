@@ -61,13 +61,6 @@ function InteractiveSandboxContent() {
       targetScreen: 'alarm',
     },
     {
-      id: 'schedule-block',
-      label: 'Schedule a block for a sample app',
-      hint: 'Tap App Block',
-      autoCompleted: state.interactions.savedBlock,
-      targetScreen: 'app-block',
-    },
-    {
       id: 'theme',
       label: 'Switch between light and dark mode',
       hint: 'Open Settings and tap Dark mode',

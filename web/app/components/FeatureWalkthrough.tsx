@@ -29,7 +29,7 @@ const CHAPTERS: ChapterDef[] = [
     num: '02 · Today',
     title: 'Start with today.',
     summary:
-      'See how many tasks you’ve finished, pin what matters most, and check your upcoming alarms and app blocks in one place.',
+      'See how many tasks you’ve finished, pin what matters most, and check your upcoming alarms in one place.',
     screen: 'today',
   },
   {
@@ -57,16 +57,8 @@ const CHAPTERS: ChapterDef[] = [
     screen: 'alarm',
   },
   {
-    id: 'chapter-app-block',
-    num: '06 · App Block',
-    title: 'Plan time away from distracting apps.',
-    summary:
-      'Select apps and schedule a block for today or a later date. Set it once or repeat it daily for seven days. Android blocks run offline and can be revoked at any time.',
-    screen: 'app-block',
-  },
-  {
     id: 'chapter-widget',
-    num: '07 · Home screen',
+    num: '06 · Home screen',
     title: 'Before you even open the app.',
     summary:
       'Keep today’s tasks on your Android home screen. Hide task titles when others can see your screen, with optional local 8 AM and 11 PM reminders.',
@@ -74,7 +66,7 @@ const CHAPTERS: ChapterDef[] = [
   },
   {
     id: 'chapter-calendar-import',
-    num: '08 · Calendar import',
+    num: '07 · Calendar import',
     title: 'Bring your calendar into Today.',
     summary:
       'Choose which calendars to import on Android. Dayfule adds today’s events already synced to your phone as tasks, using read-only access with no Google sign-in.',
@@ -370,10 +362,6 @@ export function FeatureWalkthrough() {
 
     if (CHAPTERS[idx].screen === 'calendar-import') {
       return <p className="text-xs text-[var(--muted)]">On Android, open Settings → Calendar Import.</p>;
-    }
-
-    if (CHAPTERS[idx].screen === 'app-block') {
-      return <p className="text-xs text-[var(--muted)]">On Android, tap App Block beside Alarm and enable it in Accessibility settings.</p>;
     }
 
     return (
