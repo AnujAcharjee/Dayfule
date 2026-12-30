@@ -45,10 +45,6 @@ export function ArchitectureHighlights() {
           <h2 className="font-display text-3xl sm:text-5xl lg:text-6xl uppercase leading-[0.94]">
             Your plans never leave your phone.
           </h2>
-          <p className="text-sm sm:text-base text-[var(--muted)] leading-relaxed lg:whitespace-nowrap">
-            Built offline from day one. No cloud servers, no analytics SDKs, and no personal data
-            collection.
-          </p>
         </div>
 
         <div className="divide-y divide-[var(--rule)]">
