@@ -1,71 +1,61 @@
 'use client';
 
-import React from 'react';
 import { Database, ShieldCheck, UserX, WifiOff } from 'lucide-react';
 
 const PRINCIPLES = [
   {
     icon: Database,
-    label: 'On-device storage',
-    statement: 'Saved only on your phone, never uploaded.',
+    title: 'On-device storage',
     detail:
-      'All tasks, plans, alarms, and archives live in a local SQLite database on your device, with Android cloud backup disabled.',
+      'Tasks, plans, alarms, and archives stay in a local database. Android cloud backup is disabled.',
   },
   {
     icon: WifiOff,
-    label: 'Zero internet access',
-    statement: 'Works 100% offline with no trackers or ads.',
+    title: 'Works offline',
     detail:
-      'Dayfule has no server backend and sends zero network requests. Even the Wake Up Alarm uses your phone’s built-in alarm locally.',
+      'Planning and wake-up alarms work without internet. Dayfule has no ads or trackers.',
   },
   {
     icon: UserX,
-    label: 'No account needed',
-    statement: 'No sign-in, no email, no phone number.',
+    title: 'No account needed',
     detail:
-      'Open the app and start planning immediately without sharing personal details. Export plain-text Year Rewind reports locally anytime.',
+      'Start planning without an email or phone number. Export your Year Rewind as a text file on your phone.',
   },
   {
     icon: ShieldCheck,
-    label: 'Safe APK install',
-    statement: 'Direct download is safe, even outside Google Play.',
+    title: 'Private home-screen widget',
     detail:
-      'Android shows a standard browser-install prompt only because Dayfule isn’t on the Play Store yet. Plus, Private Widget mode hides task names on your home screen.',
+      'Turn on Private Widget to hide task names while keeping your progress visible.',
   },
 ];
 
 export function ArchitectureHighlights() {
   return (
-    <section id="architecture" className="border-b border-[var(--rule)]">
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-24 lg:py-32 space-y-8 sm:space-y-12">
-        <div className="space-y-2.5 sm:space-y-3 border-b border-[var(--rule)] pb-5 sm:pb-6">
-          <h2 className="font-display text-3xl sm:text-5xl lg:text-6xl uppercase leading-[0.94]">
-            Your plans never leave your phone.
-          </h2>
-        </div>
+    <section id="architecture" aria-labelledby="privacy-title" className="scroll-mt-12 border-b border-[var(--rule)] sm:scroll-mt-16">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-24 lg:py-32">
+        <h2 id="privacy-title" className="mb-6 font-display text-3xl sm:mb-8 sm:text-5xl lg:text-6xl uppercase leading-[0.94]">
+          Your plans stay on your phone
+        </h2>
 
-        <div className="divide-y divide-[var(--rule)]">
+        <ul className="grid border-t border-[var(--rule)] sm:grid-cols-2 sm:gap-x-10">
           {PRINCIPLES.map((item) => {
             const Icon = item.icon;
             return (
-              <div
-                key={item.label}
-                className="py-5 sm:py-8 grid grid-cols-1 md:grid-cols-12 gap-2.5 sm:gap-4 md:gap-8 items-baseline"
+              <li
+                key={item.title}
+                className="flex gap-3 border-b border-[var(--rule)] py-4 sm:gap-4 sm:py-6"
               >
-                <div className="md:col-span-4 font-mono-date text-xs text-[var(--muted)] inline-flex items-center gap-2">
-                  <Icon size={14} className="text-[var(--accent)] shrink-0" aria-hidden="true" />
-                  <span>{item.label}</span>
-                </div>
-                <div className="md:col-span-8 space-y-1.5 sm:space-y-2">
-                  <p className="text-lg sm:text-2xl font-bold leading-snug">{item.statement}</p>
+                <Icon size={18} className="mt-0.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                <div className="space-y-1">
+                  <h3 className="font-bold leading-snug sm:text-lg">{item.title}</h3>
                   <p className="text-sm sm:text-base text-[var(--muted)] leading-relaxed">
                     {item.detail}
                   </p>
                 </div>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </div>
     </section>
   );

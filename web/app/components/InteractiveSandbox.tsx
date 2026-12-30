@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Info } from 'lucide-react';
 import { CAMPAIGN } from '../campaign';
 import { DemoProvider, useDemo } from '../state/demoStore';
 import { DayfulePhoneApp, PhoneAppScreen } from './app-preview/DayfulePhoneApp';
@@ -101,14 +101,17 @@ function InteractiveSandboxContent() {
   const completedTotal = missions.filter((m) => m.autoCompleted).length;
 
   return (
-    <section id="interactive-demo" className="scroll-mt-24 border-b border-[var(--rule)]">
+    <section id="interactive-demo" aria-labelledby="interactive-demo-title" className="scroll-mt-24 border-b border-[var(--rule)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 lg:py-20">
-        {/* Section Heading */}
-        <div className="mb-6 border-b border-[var(--rule)] pb-5 sm:mb-8 sm:pb-6">
-          <h2 className="font-display text-3xl sm:text-5xl uppercase leading-[0.95]">
-            Try it for yourself.
-          </h2>
-        </div>
+        <h2 id="interactive-demo-title" className="sr-only">Try Dayfule</h2>
+        <details className="relative z-40 mb-2 ml-auto w-fit">
+          <summary aria-label="About this demo" className="grid size-11 cursor-pointer list-none place-items-center text-[var(--muted)] [&::-webkit-details-marker]:hidden">
+            <Info size={17} aria-hidden="true" />
+          </summary>
+          <p className="absolute right-0 top-full w-[min(18rem,calc(100vw-2rem))] rounded-lg border border-[var(--rule)] bg-[var(--surface)] p-3 text-xs leading-relaxed text-[var(--text)] shadow-lg sm:text-sm">
+            <i>This interactive demo lets you try Dayfule’s mobile features right in your browser.</i>
+          </p>
+        </details>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-12 items-center">
           {/* Left: Prominent Interactive Phone */}
@@ -137,9 +140,9 @@ function InteractiveSandboxContent() {
               <ChevronDown size={16} aria-hidden="true" className={missionsOpen ? 'rotate-180' : undefined} />
             </button>
 
-            <div className="hidden items-center justify-between border-b border-[var(--rule)] pb-3 lg:flex">
-              <h3 className="font-display text-xl lg:text-3xl uppercase">
-                Things to try in the phone
+            <div className="hidden items-center justify-between gap-4 border-b border-[var(--rule)] pb-3 lg:flex">
+              <h3 className="text-lg font-bold">
+                App features to try
               </h3>
               <span className="font-mono-date text-xs lg:text-sm font-bold text-[var(--accent)] shrink-0">
                 {completedTotal} / {missions.length} done
