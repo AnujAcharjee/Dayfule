@@ -108,9 +108,6 @@ function InteractiveSandboxContent() {
           <h2 className="font-display text-3xl sm:text-5xl uppercase leading-[0.95]">
             Try it for yourself.
           </h2>
-          <p className="text-sm sm:text-base text-[var(--muted)] mt-1.5 sm:mt-2">
-            Try these actions directly inside the phone.
-          </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-12 items-center">
