@@ -23,15 +23,17 @@ export function ProductRevealSection() {
   const isDark = state.demoTheme === 'dark';
   const containerRef = useRef<HTMLElement>(null);
   const weekBlockRef = useRef<HTMLDivElement>(null);
+  const introductionRef = useRef<HTMLParagraphElement>(null);
   const revealBlockRef = useRef<HTMLDivElement>(null);
   const showcaseRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = containerRef.current;
     const weekBlock = weekBlockRef.current;
+    const introduction = introductionRef.current;
     const revealBlock = revealBlockRef.current;
     const showcase = showcaseRef.current;
-    if (!el || !weekBlock || !revealBlock || !showcase) return;
+    if (!el || !weekBlock || !introduction || !revealBlock || !showcase) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     gsap.registerPlugin(ScrollTrigger);
@@ -103,6 +105,11 @@ export function ProductRevealSection() {
             duration: 0.35,
           },
           '<'
+        )
+        .fromTo(
+          introduction,
+          { opacity: 0, y: 10 },
+          { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }
         );
 
       // Bring the completed goal into view on desktop.
@@ -224,7 +231,7 @@ export function ProductRevealSection() {
             </div>
           </div>
 
-          <p className="whitespace-nowrap text-[clamp(7px,2.45vw,20px)] font-bold leading-snug text-[var(--accent)] border-l-2 border-[var(--accent)] pl-3.5 sm:pl-4">
+          <p ref={introductionRef} className="whitespace-nowrap text-[clamp(7px,2.45vw,20px)] font-bold leading-snug text-[var(--accent)] border-l-2 border-[var(--accent)] pl-3.5 sm:pl-4">
             Dayfule helps you plan each day and see your progress across the year.
           </p>
         </div>
