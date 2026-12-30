@@ -83,25 +83,10 @@ export default function IndexScreen() {
   const selectedYear = calendarOpen ? calendarYear : Number(todayKey.slice(0, 4));
   const [ringingAlarm, setRingingAlarm] = useState<WakeAlarm | null>(null);
 
-  // Sync Today's tasks to the home screen widget
-  const refreshTodayWidget = useCallback(async () => {
-    try {
-      const todayKey = getTodayKey();
-      const [todayTasks, isBreak, isExam] = await Promise.all([
-        repo.getTasksByDate(todayKey),
-        repo.isBreakDay(todayKey),
-        repo.isExamDay(todayKey),
-      ]);
-      const privateWidget = await repo.getSetting('privateWidget') === 'on';
-      const widgetTasks = todayTasks.map((task) => ({
-        ...task,
-        title: privateWidget ? 'Task' : task.is_calendar_import ? 'Calendar event' : task.title,
-      }));
-      await syncTodayWidget(widgetTasks, isBreak, isExam, mode);
-    } catch (err) {
-      console.warn('Widget update error', err);
-    }
-  }, [repo, mode]);
+  const refreshTodayWidget = useCallback(
+    () => syncTodayWidget(repo, mode),
+    [repo, mode]
+  );
 
   // Load data for the selected year
   const loadYearData = useCallback(async () => {

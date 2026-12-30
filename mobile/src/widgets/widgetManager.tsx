@@ -1,7 +1,9 @@
 import React from 'react';
 import { Platform } from 'react-native';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
-import { Task, ThemeMode } from '@/types';
+import type { TasksRepository } from '@/database/tasksRepository';
+import type { ThemeMode } from '@/types';
+import { loadTodayWidgetSnapshot } from './todayWidgetSnapshot';
 
 // Check if running in a standalone / development build on Android (not in Expo Go sandbox)
 export const isWidgetSupported =
@@ -32,37 +34,23 @@ export function registerWidgets(): void {
  * Synchronizes today's tasks and status to the Android Home Screen Widget.
  */
 export async function syncTodayWidget(
-  tasks: Task[],
-  isBreak: boolean = false,
-  isExam: boolean = false,
-  mode: ThemeMode = 'dark'
+  repo: TasksRepository,
+  mode: ThemeMode
 ): Promise<void> {
   if (!isWidgetSupported) {
     return;
   }
 
   try {
-    const [{ requestWidgetUpdate }, { TodayWidget }] = await Promise.all([
+    const [{ requestWidgetUpdate }, { TodayWidget }, snapshot] = await Promise.all([
       import('react-native-android-widget'),
       import('./TodayWidget'),
+      loadTodayWidgetSnapshot(repo, mode),
     ]);
-
-    const widgetTasks = tasks.map((t) => ({
-      id: t.id,
-      title: t.title,
-      completed: t.completed,
-    }));
 
     await requestWidgetUpdate({
       widgetName: 'TodayWidget',
-      renderWidget: () => (
-        <TodayWidget
-          mode={mode}
-          tasks={widgetTasks}
-          isBreak={isBreak}
-          isExam={isExam}
-        />
-      ),
+      renderWidget: () => <TodayWidget {...snapshot} />,
     });
   } catch (err) {
     console.warn('[Widgets] Failed to synchronize widget:', err);
