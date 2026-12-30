@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { startActivityAsync } from 'expo-intent-launcher';
 import { useTheme } from '@/context/ThemeContext';
 import { MenuButton } from './MenuButton';
 
@@ -26,13 +27,25 @@ const guides = [
 export function FocusPage({ onMenu }: { onMenu: () => void }) {
   const { colors, button } = useTheme();
   const [message, setMessage] = useState('');
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [opening, setOpening] = useState(false);
 
-  const openSettings = async () => {
+  const openFocus = async () => {
     setMessage('');
+    setOpening(true);
     try {
-      await Linking.sendIntent('android.settings.SETTINGS');
+      // This Digital Wellbeing shortcut is device-dependent. Only open the settings screen.
+      await startActivityAsync('com.google.android.apps.wellbeing.action.FOCUS_MODE');
     } catch {
-      setMessage('Open your phone’s Settings app and search for Focus mode.');
+      setGuideOpen(true);
+      setMessage('The shortcut is unavailable on this phone. Search Settings for Focus mode.');
+      try {
+        await Linking.sendIntent('android.settings.SETTINGS');
+      } catch {
+        setMessage('Open your phone’s Settings app and search for Focus mode.');
+      }
+    } finally {
+      setOpening(false);
     }
   };
 
@@ -43,14 +56,21 @@ export function FocusPage({ onMenu }: { onMenu: () => void }) {
         <MenuButton onPress={onMenu} />
       </View>
       <Text style={[styles.copy, { color: colors.textSecondary }]}>
-        Use your phone’s built-in settings to pause distracting apps while you work. Your phone manages the schedule and Dayfule needs no additional permissions.
+        This is a guide to your phone’s built-in Focus mode. Your phone pauses the apps you choose and manages the schedule. Dayfule needs no extra permissions.
       </Text>
-      <Pressable accessibilityRole="button" onPress={() => void openSettings()} style={[styles.action, button]}>
+      <Text style={[styles.copy, { color: colors.textSecondary }]}>Available only on supported Android phones.</Text>
+      <Pressable accessibilityRole="button" disabled={opening} onPress={() => void openFocus()} style={[styles.action, button]}>
         <MaterialCommunityIcons name="cog-outline" size={20} color={colors.text} />
-        <Text style={[styles.actionLabel, { color: colors.text }]}>Open Android Settings</Text>
+        <Text style={[styles.actionLabel, { color: colors.text }]}>Open phone Focus settings</Text>
       </Pressable>
       {!!message && <Text accessibilityLiveRegion="polite" style={[styles.copy, { color: colors.textSecondary }]}>{message}</Text>}
-      {guides.map(({ title, steps }) => (
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: guideOpen }}
+        onPress={() => setGuideOpen(open => !open)} style={[styles.action, button]}>
+        <MaterialCommunityIcons name="book-open-outline" size={20} color={colors.text} />
+        <Text style={[styles.actionLabel, styles.stepText, { color: colors.text }]}>Setup guide</Text>
+        <MaterialCommunityIcons name={guideOpen ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textSecondary} />
+      </Pressable>
+      {guideOpen && guides.map(({ title, steps }) => (
         <View key={title} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
           <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
           {steps.map((step, index) => (
@@ -61,9 +81,6 @@ export function FocusPage({ onMenu }: { onMenu: () => void }) {
           ))}
         </View>
       ))}
-      <Text style={[styles.copy, { color: colors.textSecondary }]}>
-        Settings names vary by phone. Search for Focus mode or Digital Wellbeing to see what your device supports.
-      </Text>
     </ScrollView>
   );
 }
