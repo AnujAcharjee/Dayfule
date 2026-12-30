@@ -42,9 +42,6 @@ export function ArchitectureHighlights() {
           <h2 className="font-display text-3xl sm:text-5xl lg:text-6xl uppercase leading-[0.94]">
             Your plans never leave your phone.
           </h2>
-          <p className="font-mono-date text-xs text-[var(--accent)] font-bold">
-            Offline, private &amp; safe
-          </p>
         </div>
 
         <div className="divide-y divide-[var(--rule)]">
