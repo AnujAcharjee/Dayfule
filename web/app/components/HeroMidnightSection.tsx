@@ -81,7 +81,7 @@ export function HeroMidnightSection() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16">
         <div className="grid grid-cols-1 gap-y-4 sm:gap-y-5 lg:grid-cols-12 lg:grid-rows-[1fr_auto_auto_1fr] lg:gap-x-12 lg:gap-y-0 items-center">
           <div className="lg:col-span-6 lg:col-start-1 lg:row-start-2 space-y-4 sm:space-y-5">
-            <div className="text-xs sm:text-base font-medium text-[var(--muted)]">
+            <div className="font-mono-date text-xs sm:text-base font-medium text-[var(--muted)]">
               New year, new resolutions.
             </div>
 

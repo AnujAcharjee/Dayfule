@@ -250,7 +250,7 @@ export function ProductRevealSection() {
                 build your year.
               </p>
               <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3">
-                <ApkDownloadButton className="touch-target px-5 rounded-lg border border-[var(--text)] text-[var(--text)] font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:bg-[var(--text)] hover:text-[var(--page-bg)] transition-colors shadow-sm">
+                <ApkDownloadButton className="touch-target px-5 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity shadow-sm">
                   <ArrowDownToLine size={15} aria-hidden="true" />
                   <span>Download for Android</span>
                 </ApkDownloadButton>
