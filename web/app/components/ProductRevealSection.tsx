@@ -235,16 +235,6 @@ export function ProductRevealSection() {
         </div>
 
         <div ref={revealBlockRef} className="border-t border-[var(--rule)] pt-7 sm:pt-9">
-          <div ref={showcaseRef} className="mb-4 flex items-center justify-between gap-3 text-sm">
-            <span className="text-[var(--muted)]">With Dayfule</span>
-            <span className="inline-flex items-center gap-2 font-semibold">
-              <span className="shrink-0" aria-hidden="true">
-                <ProgressRingSvg size={24} progress={1} isDark={isDark} />
-              </span>
-              <span>Read 10 pages</span>
-            </span>
-          </div>
-
           <div className="flex w-full min-w-0 flex-col border border-[var(--rule)] bg-[var(--surface)] p-5 sm:p-7">
             <div className="flex flex-1 flex-col justify-center gap-4 py-2 lg:py-5">
               <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl uppercase leading-[0.94]">
