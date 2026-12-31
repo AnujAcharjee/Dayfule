@@ -29,7 +29,7 @@ function InteractiveSandboxContent() {
     {
       id: 'complete-goal',
       label: `Complete "${selectedResolution.title}" on Jan 8`,
-      hint: 'Tap the task on Today',
+      hint: 'Tap the check circle beside a task on Today',
       autoCompleted: resDoneOnJan8,
       targetScreen: 'today',
     },

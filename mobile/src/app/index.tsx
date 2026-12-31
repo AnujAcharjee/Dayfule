@@ -1,9 +1,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   StyleSheet,
-  ActivityIndicator,
   TouchableOpacity,
   Text,
   AppState,
@@ -57,7 +56,9 @@ export default function IndexScreen() {
   >({});
   const [breakDays, setBreakDays] = useState<Set<string>>(new Set());
   const [examDays, setExamDays] = useState<Set<string>>(new Set());
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loadedYear, setLoadedYear] = useState<number>();
+  const [failedYear, setFailedYear] = useState<number>();
+  const yearRequest = useRef(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
   const [todayKey, setTodayKey] = useState(getTodayKey);
@@ -75,6 +76,7 @@ export default function IndexScreen() {
   const { page } = useLocalSearchParams<{ page?: string }>();
   const calendarOpen = page === 'calendar';
   const selectedYear = calendarOpen ? calendarYear : Number(todayKey.slice(0, 4));
+  const yearReady = loadedYear === selectedYear;
   const [ringingAlarm, setRingingAlarm] = useState<WakeAlarm | null>(null);
 
   const refreshTodayWidget = useCallback(
@@ -84,30 +86,37 @@ export default function IndexScreen() {
 
   // Load data for the selected year
   const loadYearData = useCallback(async () => {
-    setLoading(true);
+    const request = ++yearRequest.current;
+    setFailedYear(undefined);
     try {
-      const [aggs, breaks, exams, archives, calendarSelection] = await Promise.all([
+      const [aggs, breaks, exams, archives] = await Promise.all([
         repo.getYearAggregations(selectedYear),
         repo.getYearBreakDays(selectedYear),
         repo.getYearExamDays(selectedYear),
         repo.getArchivedYears(),
-        deviceCalendarAvailable ? repo.getSetting('calendarImport') : undefined,
       ]);
+      if (request !== yearRequest.current) return;
       setAggregations(aggs);
       setBreakDays(breaks);
       setExamDays(exams);
       setArchived(archives.some(({ year }) => year === selectedYear));
       setArchiveYears(archives.map(({ year }) => year));
-      setCalendarPermissionMissing(
-        deviceCalendarAvailable && decodeCalendarSelection(calendarSelection).length > 0
-          && await calendarPermissionGranted().catch(() => undefined) === false
-      );
-      await refreshTodayWidget();
+      setLoadedYear(selectedYear);
     } catch (err) {
       console.error('Failed to load year data', err);
-    } finally {
-      setLoading(false);
+      if (request === yearRequest.current) setFailedYear(selectedYear);
+      return;
     }
+
+    await Promise.all([
+      (async () => {
+        const selection = deviceCalendarAvailable ? await repo.getSetting('calendarImport') : undefined;
+        const missing = deviceCalendarAvailable && decodeCalendarSelection(selection).length > 0
+          && await calendarPermissionGranted().catch(() => undefined) === false;
+        if (request === yearRequest.current) setCalendarPermissionMissing(missing);
+      })(),
+      refreshTodayWidget(),
+    ]).catch(err => console.error('Failed to refresh calendar or widget status', err));
   }, [repo, selectedYear, refreshTodayWidget]);
 
   useEffect(() => {
@@ -241,21 +250,24 @@ export default function IndexScreen() {
 
   // Generate 365/366 day progress items - auto-freezes past days at end of day
   const days = useMemo(() => {
-    return generateYearDays(selectedYear, aggregations, breakDays, examDays).map((day) => ({
-      ...day, isToday: day.date_str === todayKey, isFrozen: day.isFrozen || archived,
+    const yearDays = yearReady
+      ? generateYearDays(selectedYear, aggregations, breakDays, examDays)
+      : generateYearDays(selectedYear);
+    return yearDays.map((day) => ({
+      ...day, isToday: day.date_str === todayKey, isFrozen: day.isFrozen || (yearReady && archived),
     }));
-  }, [selectedYear, aggregations, breakDays, examDays, todayKey, archived]);
+  }, [selectedYear, yearReady, aggregations, breakDays, examDays, todayKey, archived]);
 
   useEffect(() => {
     if (!pendingDate) return;
     const year = Number(pendingDate.slice(0, 4));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Switch to the year requested by a notification before opening its day.
     if (year !== selectedYear) { router.setParams({ page: 'calendar' }); setSelectedYear(year); return; }
-    if (loading) return;
+    if (loadedYear !== selectedYear) return;
     const day = days.find((entry) => entry.date_str === pendingDate);
     if (day) { setSelectedDay(day); setIsDayModalVisible(true); }
     setPendingDate(null);
-  }, [pendingDate, selectedYear, days, loading, router]);
+  }, [pendingDate, selectedYear, days, loadedYear, router]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- Refresh the open day after the calendar loads its SQLite data.
@@ -354,9 +366,10 @@ export default function IndexScreen() {
           onOpenMenu={() => setMenuOpen(true)}
           year={selectedYear}
           stats={stats}
+          progressReady={yearReady}
           onPrevYear={() => setSelectedYear(y => y - 1)}
           onNextYear={() => setSelectedYear(y => y + 1)}
-          archived={archived}
+          archived={yearReady && archived}
           calendarPermissionMissing={calendarPermissionMissing}
         />
       ) : page === 'plan' ? (
@@ -402,13 +415,16 @@ export default function IndexScreen() {
         }} />
       )}
 
-      {calendarOpen && (loading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.textSecondary} />
-        </View>
-      ) : (
-        <YearGrid days={days} onDayPress={handleDayPress} />
-      ))}
+      {calendarOpen && (
+        <>
+          {!yearReady && failedYear === selectedYear && (
+            <TouchableOpacity style={styles.calendarRetry} accessibilityRole="button" onPress={() => void loadYearData()}>
+              <Text style={{ color: colors.text }}>Couldn’t load calendar progress. Tap to retry.</Text>
+            </TouchableOpacity>
+          )}
+          <YearGrid key={selectedYear} days={days} progressReady={yearReady} onDayPress={handleDayPress} />
+        </>
+      )}
 
       <View style={[styles.navigation, { paddingBottom: Math.max(insets.bottom, 8), borderColor: colors.surfaceBorder }]}>
         {([
@@ -470,11 +486,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  calendarRetry: { paddingHorizontal: 16, paddingBottom: 8 },
   navigation: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6 },
   shortcut: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48, gap: 3 },
 });

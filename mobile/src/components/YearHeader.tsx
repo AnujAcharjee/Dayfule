@@ -11,6 +11,7 @@ interface YearHeaderProps {
   onOpenMenu: () => void;
   year: number;
   stats: YearStats;
+  progressReady: boolean;
   onPrevYear: () => void;
   onNextYear: () => void;
   archived?: boolean;
@@ -22,6 +23,7 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
   onOpenMenu,
   year,
   stats,
+  progressReady,
   onPrevYear,
   onNextYear,
   archived = false,
@@ -103,12 +105,12 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
       </View>
 
       <Text style={{ color: colors.textSecondary, fontSize: 13, marginBottom: 8 }}>
-        {stats.completedTasks} of {stats.totalTasks} tasks done
+        {progressReady ? `${stats.completedTasks} of ${stats.totalTasks} tasks done` : 'Loading task progress…'}
       </Text>
       <View style={styles.statsGrid}>
         <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
           <View style={styles.statWithIcon}>
-            <Text style={[styles.statValue, { color: colors.text }]}>{stats.completionRate}%</Text>
+            <Text style={[styles.statValue, { color: colors.text }]}>{progressReady ? `${stats.completionRate}%` : '—'}</Text>
             <MaterialCommunityIcons name="check-decagram-outline" size={15} color={colors.teal} />
           </View>
           <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Weighted progress</Text>
@@ -124,7 +126,7 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
           ]}
         >
           <View style={styles.statWithIcon}>
-            <Text style={[styles.statValue, { color: colors.text }]}>{stats.currentStreak}</Text>
+            <Text style={[styles.statValue, { color: colors.text }]}>{progressReady ? stats.currentStreak : '—'}</Text>
             <MaterialCommunityIcons
               name="fire"
               size={17}
@@ -138,7 +140,7 @@ export const YearHeader: React.FC<YearHeaderProps> = ({
 
         <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.surfaceBorder }]}>
           <View style={styles.statWithIcon}>
-            <Text style={[styles.statValue, { color: colors.text }]}>{stats.perfectDays}</Text>
+            <Text style={[styles.statValue, { color: colors.text }]}>{progressReady ? stats.perfectDays : '—'}</Text>
             <MaterialCommunityIcons name="star-four-points" size={14} color="#2ECC71" />
           </View>
           <Text style={[styles.statLabel, { color: colors.textSecondary }]}>Days completed</Text>
