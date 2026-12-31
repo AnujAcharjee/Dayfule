@@ -58,12 +58,9 @@ export function Footer() {
             <div className="text-[var(--text)] font-bold uppercase tracking-wider">Connect</div>
             <ul className="space-y-1.5">
               <li>
-                <a
-                  href="mailto:anujacharjee37@gmail.com"
-                  className="text-[var(--text)] hover:text-[var(--accent)] transition-colors font-semibold break-all"
-                >
-                  anujacharjee37@gmail.com
-                </a>
+                <Link href="/#download" className="hover:text-[var(--text)] transition-colors">
+                  Send feedback
+                </Link>
               </li>
             </ul>
           </div>

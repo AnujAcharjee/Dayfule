@@ -57,13 +57,13 @@ export default function CopyrightPage() {
             personal data on external servers.
           </p>
           <p>
-            For questions or permissions, contact{' '}
-            <a
-              href="mailto:anujacharjee37@gmail.com"
+            For questions or permissions, use the{' '}
+            <Link
+              href="/#download"
               className="text-[var(--text)] underline underline-offset-4 hover:text-[var(--accent)]"
             >
-              anujacharjee37@gmail.com
-            </a>
+              feedback form
+            </Link>
             .
           </p>
         </div>

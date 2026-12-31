@@ -3,6 +3,7 @@
 import { ArrowDownToLine } from 'lucide-react';
 import { ApkDownloadQr } from './ApkDownloadQr';
 import { ApkDownloadButton } from './ApkDownloadButton';
+import { ReviewButton } from './ReviewButton';
 
 export function DownloadSection() {
   return (
@@ -20,13 +21,14 @@ export function DownloadSection() {
                 alarms completely offline.
               </p>
 
-              <div className="pt-1">
+              <div className="flex flex-wrap gap-2.5 pt-1">
                 <ApkDownloadButton
                   className="touch-target px-6 rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] font-bold text-sm inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity shadow-[0_8px_20px_-6px_rgba(233,83,22,0.45)] w-full sm:w-auto"
                 >
                   <ArrowDownToLine size={16} />
                   <span>Download Android APK</span>
                 </ApkDownloadButton>
+                <ReviewButton />
               </div>
             </div>
 

@@ -6,6 +6,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useDemo } from '../state/demoStore';
 import { ApkDownloadButton } from './ApkDownloadButton';
+import { ReviewButton } from './ReviewButton';
 import { ProgressRingSvg } from './app-preview/ProgressRingSvg';
 
 const WEEK_DAYS = [
@@ -249,6 +250,7 @@ export function ProductRevealSection() {
                   <ArrowDownToLine size={15} aria-hidden="true" />
                   <span>Download for Android</span>
                 </ApkDownloadButton>
+                <ReviewButton />
               </div>
             </div>
 
