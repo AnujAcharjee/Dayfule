@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, Text, StyleSheet, FlatList } from 'react-native';
 import { DayProgress } from '@/types';
 import { useTheme } from '@/context/ThemeContext';
 import { DayLoader } from './DayLoader';
@@ -11,21 +11,27 @@ import {
 
 interface YearGridProps {
   days: DayProgress[];
+  progressReady: boolean;
   onDayPress: (day: DayProgress) => void;
 }
 
-export const YearGrid: React.FC<YearGridProps> = ({ days, onDayPress }) => {
+export const YearGrid: React.FC<YearGridProps> = ({ days, progressReady, onDayPress }) => {
   const { colors } = useTheme();
-  const months = groupDaysByMonth(days);
+  const months = useMemo(() => groupDaysByMonth(days), [days]);
 
   return (
     <View style={styles.container}>
-      <ScrollView
+      <FlatList
         style={styles.scroll}
         contentContainerStyle={styles.monthsContent}
         showsVerticalScrollIndicator={false}
-      >
-        {months.map((monthDays, monthIndex) => {
+        data={months}
+        keyExtractor={(_, monthIndex) => MONTH_NAMES[monthIndex]}
+        initialNumToRender={3}
+        maxToRenderPerBatch={2}
+        windowSize={5}
+        ItemSeparatorComponent={MonthSeparator}
+        renderItem={({ item: monthDays, index: monthIndex }) => {
           if (monthDays.length === 0) return null;
           const firstDayOfWeek = monthDays[0].dayOfWeek; // 0 (Sun) to 6 (Sat)
           const emptyPads = Array.from({ length: firstDayOfWeek });
@@ -36,7 +42,6 @@ export const YearGrid: React.FC<YearGridProps> = ({ days, onDayPress }) => {
 
           return (
             <View
-              key={monthIndex}
               style={[
                 styles.monthCard,
                 {
@@ -77,23 +82,33 @@ export const YearGrid: React.FC<YearGridProps> = ({ days, onDayPress }) => {
 
                 {monthDays.map((day) => (
                   <View key={day.date_str} style={styles.daySlot}>
-                    <DayLoader
+                    {progressReady ? <DayLoader
                       day={day}
                       size={28}
                       strokeWidth={2.8}
                       showDayNumber={true}
                       onPress={onDayPress}
-                    />
+                    /> : (
+                      <View style={[styles.datePlaceholder, {
+                        borderColor: day.isToday ? colors.textSecondary : 'transparent',
+                      }]}>
+                        <Text style={[styles.dateNumber, { color: colors.textSecondary }]}>{day.dayOfMonth}</Text>
+                      </View>
+                    )}
                   </View>
                 ))}
               </View>
             </View>
           );
-        })}
-      </ScrollView>
+        }}
+      />
     </View>
   );
 };
+
+function MonthSeparator() {
+  return <View style={styles.monthSeparator} />;
+}
 
 const styles = StyleSheet.create({
   container: {
@@ -105,8 +120,17 @@ const styles = StyleSheet.create({
   monthsContent: {
     paddingHorizontal: 16,
     paddingBottom: 16,
-    gap: 12,
   },
+  monthSeparator: { height: 12 },
+  datePlaceholder: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateNumber: { fontSize: 11, fontWeight: '600' },
   monthCard: {
     borderRadius: 16,
     borderWidth: 1,

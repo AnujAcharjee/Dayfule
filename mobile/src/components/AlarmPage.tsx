@@ -63,6 +63,7 @@ export const AlarmPage: React.FC<AlarmPageProps> = ({
   const [minute, setMinute] = useState(30);
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const [alarms, setAlarms] = useState<WakeAlarm[]>([]);
+  const [alarmListStatus, setAlarmListStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
@@ -78,19 +79,25 @@ export const AlarmPage: React.FC<AlarmPageProps> = ({
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    const loadAlarms = repo.getWakeAlarms(getTodayKey()).then(rows => {
+      setAlarms(rows);
+      setAlarmListStatus('ready');
+    }).catch(error => {
+      console.error('Failed to load wake up alarms', error);
+      setAlarmListStatus('error');
+    });
     try {
-      const [rows, exact, notif, fullScreen] = await Promise.all([
-        repo.getWakeAlarms(getTodayKey()),
+      const [exact, notif, fullScreen] = await Promise.all([
         canScheduleExactAlarms(),
         areAlarmNotificationsEnabled(),
         canUseFullScreenAlarms(),
       ]);
-      setAlarms(rows);
       setExactAllowed(exact);
       setNotifAllowed(notif);
       setFullScreenAllowed(fullScreen);
     } finally {
       setLoading(false);
+      await loadAlarms;
     }
   }, [repo]);
 
@@ -522,10 +529,10 @@ export const AlarmPage: React.FC<AlarmPageProps> = ({
               <Text style={[styles.listTitle, { color: colors.textSecondary }]}>
                 UPCOMING ALARMS
               </Text>
-              {loading && <ActivityIndicator size="small" color={colors.textMuted} />}
+              {alarmListStatus === 'loading' && <ActivityIndicator size="small" color={colors.textMuted} />}
             </View>
 
-            {upcomingAlarms.length === 0 ? (
+            {alarmListStatus === 'loading' ? null : upcomingAlarms.length === 0 ? (
               <View
                 style={[
                   styles.emptyBox,
@@ -533,7 +540,7 @@ export const AlarmPage: React.FC<AlarmPageProps> = ({
                 ]}
               >
                 <Text style={[styles.emptyText, { color: colors.textMuted }]}>
-                  No wake up alarms scheduled yet.
+                  {alarmListStatus === 'error' ? 'Couldn’t load wake up alarms.' : 'No wake up alarms scheduled yet.'}
                 </Text>
               </View>
             ) : (
