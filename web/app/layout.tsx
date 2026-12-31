@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
+import Script from 'next/script';
 import './globals.css';
 import { DemoProvider } from './state/demoStore';
 import { WebThemeProvider } from './state/webTheme';
@@ -97,6 +98,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`dark ${barlowCondensed.variable} ${manrope.variable} ${instrumentSerifItalic.variable} ${ibmPlexMono.variable} antialiased`}
     >
       <body className="min-h-screen flex flex-col bg-[var(--page-bg)] text-[var(--text)] font-sans selection:bg-[var(--accent)] selection:text-[var(--accent-fg)]">
+        <Script id="google-tag-manager-init" strategy="beforeInteractive">
+          {`window.dataLayer = window.dataLayer || [];
+function gtag() { window.dataLayer.push(arguments); }
+gtag('js', new Date());`}
+        </Script>
+        <Script src="https://www.googletagmanager.com/gtm.js?id=GTM-M3P23XZD" strategy="afterInteractive" />
         <WebThemeProvider>
           <DemoProvider>{children}</DemoProvider>
         </WebThemeProvider>
